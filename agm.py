@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 
-```python
 # Agouti Package Manager (agm.py)
 # Copyright (C) 2026 Adrian Dukhie / PrimeNetwerx (https://primenetwerx.com)
 #
@@ -17,6 +16,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import base64
 import html
 import io
 import json
@@ -27,6 +27,7 @@ import select
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -35,15 +36,22 @@ import urllib.request
 
 import gi
 gi.require_version("Gtk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Pango", "1.0")
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango
+
+GLib.set_prgname("agouti-manager")
 
 APP_SHORT_NAME = "Agouti Package Manager"
 APP_FULL_NAME = "Agouti AppImage Package Manager"
 APP_AUTHOR = "Adrian Dukhie"
-APP_VERSION = "0.6.9"
+APP_VERSION = "0.7.1"
 APP_WEBSITE = "https://primenetwerx.com/linux"
 PRIMENETWERX_URL = "https://primenetwerx.com"
+ADRIAN_BIO_URL = "https://primenetwerx.com/adrian"
+
+GITHUB_SCRIPT_BLOB_URL = "https://github.com/primenetwerx/Agouti-Package-Manager/blob/main/agm.py"
+GITHUB_SCRIPT_RAW_URL = "https://raw.githubusercontent.com/primenetwerx/Agouti-Package-Manager/main/agm.py"
 
 CONFIG_DIR = os.path.expanduser("~/.config/agouti")
 ICONS_CACHE_DIR = os.path.join(CONFIG_DIR, "icons")
@@ -57,11 +65,469 @@ APPS_INDEX_URL = f"{BASE_WEB_URL}/en/apps.html"
 APP_PAGE_TEMPLATE = f"{BASE_WEB_URL}/en/app/{{name}}.html"
 AM_INSTALLER_URL = "https://raw.githubusercontent.com/ivan-hc/AM/main/AM-INSTALLER"
 
+# Embedded Agouti Package Manager icon (128x128 PNG, base64-encoded)
+ICON_B64 = (
+    b"iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAIGNIUk0AAHomAACAhAAA+gAAAIDo"
+    b"AAB1MAAA6mAAADqYAAAXcJy6UTwAAAEeZVhJZklJKgAIAAAACwAAAQQAAQAAAIAAAAABAQQAAQAA"
+    b"AIAAAAACAQMAAwAAAJIAAAAOAQIADgAAAJgAAAASAQMAAQAAAAEAAAAaAQUAAQAAAKYAAAAbAQUA"
+    b"AQAAAK4AAAAoAQMAAQAAAAIAAAAxAQIACwAAALYAAAAyAQIAFAAAAMIAAABphwQAAQAAANYAAAAA"
+    b"AAAACAAIAAgAQWRyaWFuIER1a2hpZQBIAAAAAQAAAEgAAAABAAAAR0lNUCAzLjIuOAAAMjAyNjox"
+    b"MjoxNCAxNDowMzozNgADABCQAgAHAAAAAAEAAIaSBwAVAAAACAEAAAGgAwABAAAAAQAAAAAAAAAt"
+    b"MDQ6MDAAAAAAAAAAAAAAQWRyaWFuIER1a2hpZQBTUhCHAAAABmJLR0QA/wD/AP+gvaeTAAAACXBI"
+    b"WXMAAAsSAAALEgHS3X78AAAAB3RJTUUH6gwUEhUASZcuhwAAABV0RVh0Q29tbWVudABBZHJpYW4g"
+    b"RHVraGllvdxzXwAAACV0RVh0ZGF0ZTpjcmVhdGUAMjAyNi0xMi0xNFQxODowNTozNCswMDowMGfM"
+    b"XK4AAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjYtMTItMTRUMTg6MDM6NDQrMDA6MDARSp1MAAAAKHRF"
+    b"WHRkYXRlOnRpbWVzdGFtcAAyMDI2LTEyLTIwVDE4OjIxOjAwKzAwOjAw7WjohQAAABp0RVh0ZXhp"
+    b"ZjpCaXRzUGVyU2FtcGxlADgsIDgsIDgS7T4nAAAAEXRFWHRleGlmOkNvbG9yU3BhY2UAMQ+bAkkA"
+    b"AAAhdEVYdGV4aWY6RGF0ZVRpbWUAMjAyNjoxMjoxNCAxNDowMzozNhOyne4AAAATdEVYdGV4aWY6"
+    b"RXhpZk9mZnNldAAyMTSBfAOKAAAAI3RFWHRleGlmOkltYWdlRGVzY3JpcHRpb24AQWRyaWFuIER1"
+    b"a2hpZTRB9LkAAAAUdEVYdGV4aWY6SW1hZ2VMZW5ndGgAMjU268vGLAAAABN0RVh0ZXhpZjpJbWFn"
+    b"ZVdpZHRoADI1Nji31qEAAAAWdEVYdGV4aWY6T2Zmc2V0VGltZQAtMDQ6MDAer37nAAAAGHRFWHRl"
+    b"eGlmOlNvZnR3YXJlAEdJTVAgMy4yLjj12m2fAAAAEXRFWHRleGlmOlVzZXJDb21tZW50AIZn/sEA"
+    b"AAABb3JOVAHPoneaAABd9UlEQVR42t39d7RkyXXeif4i4vg015fvqvYG3UAD3SC8IwwheiPQgBJJ"
+    b"UYYEBcqMZs3S03qjNxqNZo301tN7a0aEgBFF0Q1FUSIJScMlcUg4wpAA2hu0t9Xd5a9Je1yY90ec"
+    b"zDx5q6qJIgE0MKfX7Wvq3sxzYu/Y5tvf3iH4Olyf+J2PLn3/3r/4c/z2v/qf5987BICQwjmwWKMB"
+    b"+OEP/Y9f0/uof/dOVD/GVQanLUKyamv9PU7bH3PGvcZpt+EsTkhxFiHvEch/i1GfFIEZYQQicJQD"
+    b"6H7o3q/HMn1Nr//827++9P33feAnvqq/C77hdyoEUggQOIwBByBovviaXPXH34iM/deuNMg0iGyu"
+    b"327y+uf0uHivmZQrrtJgAStwiGtFFFyr0uhdKon+sxDqfw/S5B5dFDbOJPWvv57wJ+7+hi/VN+IS"
+    b"X48XvZQFmF2/86//F9zsja2e//wv/sw//Jq8t/2/3g4CnHXIN46xX0xvs5X+WTMuf7QeTLZMUSGV"
+    b"QiQRyADhHJQaPamw2qLSiLCXnFRJ9GsiCH65LqbPRGGKsxFCaMKf/PLXTRivxPV1UYBX4rJ/+HaE"
+    b"Ejjt0IUmSKOjtqr+kp0Wf63eG9+oxyVCSeh1eKnM+MppyfYIrNYc7sOrD1o23RQ7zHHOEXRjF/bS"
+    b"+4M4/phQ6ndsVW0LGROEz1OV1xH/lc+/0o/8Nbm+5RVA//7bkbHCWQfaIkPVt5X+XpNXf1MPxm80"
+    b"o6nCOWSvwznX5QvPSO56ynF+CEVlmRYVSQDH1iXvvFHxpqOalWqMnpQgJWE3LaNu8hkZh78gw/QT"
+    b"Js8LRIQQhrpQZD/7hVd6Cf5c17e0AthPvRshBM4YRCcK3aR4my3qn9fD6fvrvVHHVRrVS5kkK9z7"
+    b"UsRnHtY8d95RW4F1gkpb8qJCCocSkASOVx1WvP8WyW1rFcF4jJnWyDgg7KW7YSf5uAyjj8qVI/fa"
+    b"7ZcsTgGW8K9/8ZVeij/z9S2pAPaz7wEpwFjEOz4Jn3n3raas/4YZ5z+m90YHTV4go4i6u8Kjuymf"
+    b"+YrliZcskwpqA7UVGAfaOvKiRDivAIGESMJqInjdccX7bhBcHU9xwzGmtoRZRNjPng/S+FeVCn+l"
+    b"2jnzbNA7gDMRQmqin/2TV3pprvj6llIA87n3o7sdwtEIO9HIfnCEov5xM87/ej0Y3WTGU4RSuH6P"
+    b"k0WPTz/iuO+pmkEOxgpqK9BWoC0YJzDWUpQFOK9PgYBAOkIBoXAc6Arefn3AO044ttwYPcrBOcJO"
+    b"4sJeel8QRx+TQfw7dpLvCJUQiJOU5nqSn//MK71UX/X1LaEA9jPvR0QhOIerNSJRXVfU32Om+Yf1"
+    b"YPQmPRwH4FDdLtuizxeeEnz+kZpze24u9LoleIfAOTDWkhcFOIcUIATeEghHICCUjlA4Tqwr3neT"
+    b"4o0HDVkxRo8LEJKolxRhN/1UEMa/EMTZp+vJtHAuQgrLaKpY/3989pVeuj/1+qZWAPOpv4BIlJeM"
+    b"sYheN2A0fouZTj+sh+Pv0nvDrq1rVLfDNFnl3hcUn32o4vlzlryGarbjncQ4MNa/rgeiGguQ+6hf"
+    b"eIgCIdzcGii8awgldCPBqw4q3ned4tZ+iRyN0HmFikKiXroTZenvyDj9WLB1+P7q5CnrXIJAE/93f"
+    b"/RKL+PLXt+0CuC+/L0+nzdw5j9+lsPf//ZbbFn9DTMcf7De2T1kiwKZpJjeGo/tRHzqgZpHT9ZM"
+    b"S+/jKwvIiMo4tHE4B64BnVzz1NZY8mKmAGKhGgKkcARBgBIOaTWhhFAIVmK482jAe6+WnAin2OEY"
+    b"WxuCNCbqdZ4NkvRXlIp+tdzZeT7obmHJkFQkf/8PX+klveT1TacA7svfA32BGzhMqQmy5JAtqg+a"
+    b"8eRvmN29W8xoiFAKVjd5qerxmYcq7nqsYG/i0FZQGbAiJM66WCcYjScYs0AZ23ijtZaiKLDOghMI"
+    b"sfhXAQSBYmWlh6k1VTFBOUMoBIFwbGWSd5wIeedR2DRj6tEE6wRRJ7VRp3NvECUfk2H6cT2td4SK"
+    b"SMSUie3S/X/+/iu9xEvXN40CmC9+PyIMwIHVNSpSXVfV32Xy4sNmb/BmMxyEOIfqrbAr1/mTJy2f"
+    b"f3DCqQuawghqIzAooiQj66ygrWVnZxetzVzoAtfscY9FegXIPYZwidVwDpIkZmNjHWcN09EQXeZI"
+    b"52OEWMHVK4r3XB3xxi1Lmo+pJjlIRdzpFHGn+ykVpR+RUfwpM7WFFTEKy1gHbP6j332ll/xSj/zK"
+    b"XPbeH4JmwWVnJXDjvTeZ6fTDdjT6bjMY9JyuUb0eRbLBQy8q/ui+CU+/WDKpoNBQGYGKUrLeCnGc"
+    b"orXhwvY2ZVnNhU1LDebv24oB2v/k3OzXHQjodDpsbKwjgWI6YTIeYeuqCRShEwhu2Qx534mIWzs1"
+    b"YjymzGtUGJP0ujtx1vldFaUfizeP3jc9fc5qEqQz9P7Rv3+ll/6VVQBz7we8w3WW3YceYf01t91k"
+    b"y/Kvm9HgL5nB3mFX1aisg+1v8PROyGfvnvCVp3P2JpbCQKkFTkak3T5p1kFIhTGWne1dJtPpJYTu"
+    b"Lq8AS8J3S65CCMHKSp/VlRWkEBijmU7GFJMJ2JpI+qBxJZTceTDmPVfFHFcV9XCCrg1BmpL2es9F"
+    b"SfdXZZj8SnH63HNq7RBluEpgpqz/41//6hfta3y9Igpg7/tBxKFrcKefwVY1Ku0ctHX1Y2Y6/Rk7"
+    b"2H2VzafItAMbRzg3zfiT+wbc/eCAc3uaae0oNBgREKc9sk4XFYQ4J7DOMRgMGQ6GuH3CXlwLpZgr"
+    b"QPMz5xzuMkVJKSXr62t0O12E8K+j64rpeEyZT5HOEAiIBBzMAt52JOMdh2JWdc506OODpNOxaad/"
+    b"fxAmHxVh+rt6Wu8QpYRaUwQBm//kV7/hsviGKoC793uxQYLA4rRBhqpjK/sXbFH9vB0P3mqn41BE"
+    b"IWrjEEO1wf2P5Hzxrgu8cLpgVFomtaMygjDukHb7hGHUeHaf108mU3Z3dnxQN3+8y5eZF0GgTxHc"
+    b"zOxfZmnCIGBjc4M49rVmKQBnKcuS6XhEXRYEzhFJQawEJ3oh776qz52rAcF0Qj7OETIg7fSKOOt9"
+    b"MojTX1Bp59PVqCytDBDWUUaao//Tr/3fTwHsgx9ACIE1DrmSBG6Yv8HmxYfNZPw9djLuizBEbR6l"
+    b"6hzgiWen/PEfn+XJZ8YMcsekcuRaIIKYtNMljBNAzdM6gKqquHDhArXWl3mo5ThA4DwQlM+ygEsJ"
+    b"/uKfJUnMxvoGQRDMYwRvELw1mY7HWF0R4uODVAluXkt571Ur3JQIzGhCkWuCMCbt9rbjrPM7QRh/"
+    b"LDu8cf/ghYFzKkQ4y4F/+rH/eyiAe/hHmvo8DJ86Tf/6Izeasvxrdjr+y3YyOoK1qLWDuI1reWkn"
+    b"4O4vneTBh85zdlczKh25Bicj4qxLkmYgJNYCDaIHYIxhZ2ebPC9AuEbAl3rMZWtgGhzAWtv6/f1L"
+    b"ss+VCOh2uqyurXpiyyx+bJBEaw35ZEI+nYCuPawsBSuh4o4DPd59eIXDwpIPJ9S1I4xT0m732Tjp"
+    b"/HIQxr822Z48H630sUGGMBWH/9//67emAtiHPsBn/9m9vOPv34GpNEEn27JF9WNmOvkZOxreZusC"
+    b"1V1Fbl3DhbLH/fed58H7z3DqQsne1DIqLbVTRGmXJOsiVdCAOX7RXYPmOGfZ3dtjMhkvB25flQIY"
+    b"8jzHOvcyC7FIG2e/JIWgv7JCr9tbfgfhA0aBQ+uKyXhMOc1RzhJJQSQEB9KItx5a4c2bHTqVYTIq"
+    b"fHyQZTbrdO8N4/SjMkw+Xk3MrggS0mKXUXqAE//8f/nWUAB33w/hwtB/rS0yDTJX6vebovh5Mxy8"
+    b"3eWTUMQJausqRuoADz0y5J67TvHi6SnDAsaNuZdhQtrpocII6wTYBqdrWWXnYDwesbc3wDlLE51d"
+    b"4qGWFWD2f2sseTsNvOyyuIteW0rF2toaaZou/+VcSfzfVWXJZDxCF2UTJHpFON5NeMeRDV7bz5DT"
+    b"kum0RKqQNOsWSdr9ZBimvyDDzqfraV1alSKcZewEt/xv//ibVwHcwz/cmHuBWO8ruzP+NlvkH7bj"
+    b"4feZ0bAvnENtHqTqH+Xx5x1f+uIZnnx2yN7EMq0cpRGIMCHp9AijGOcExjlv7t0+4QpBnufs7Oxg"
+    b"GlLpxQpwMbLjlrIA01KAl8sY/GuL1o+dc4RRxMbGBlEYLtuWxlgIIfwtWUs+nfr4oMEPAiHIlOKW"
+    b"tR7vPrzFtXFMNSkoSk0QxGRpbydOOr8TBNlHV4/dcP+55046SwoYrvuFf/DNpQDu0Z8EFeCqguL0"
+    b"hPRodp0t679mxqOfMIPdY64qUN0+Zv0oz+2mfOnuHR59bMD2yDAuHXntQIYknR5xmiGExDbYvXNi"
+    b"KTWbibiuK7Z3dqiqamnRL/t4S8L3l22CQDfPGrhEENhSqjlW4JUSAWmasr6+hpTq4ndvlGYWHxjt"
+    b"8YN8MsEZQyQkoRSshiGv21zjHYcOsIVkMsypa0cUp3SylWfCqPvLQqW/VuTVyTBepVQrBHbKjf/i"
+    b"b72yCuAe+UtUY0fYlbiiRHa6m66Y/LCZjD5kB7uvNtOxkHECa4c4Xa7wx/eNuf+hXbb3NLkWPp8n"
+    b"IE4zkrSDVGoueJ/esRTpzxjE1hp2dnfJp1P/43kk3qz2HNhZoDuOi828V4DGAriFmb/sKrVfYo4U"
+    b"Cvq9Hv2VFcTMArWUcf5ZLG6prmofH+Q5wloiIQiFZCuOefOhg7xhfZO0dozGBdYpkqRns7R/dxT1"
+    b"PqrCzn+sS7NnZYe+3uN8eIDX/MJPfWMVwD384zjRLJg2iE4/dUX+Pjsd/7wd7LzTDHYihEOuHmBX"
+    b"bXHXozVfvGeXl84V5LWg1KBRxEmHTrdHEIZY67DOtfzx8hJ6ZfDWYDAYMByNWoJu39ySNjSvtz88"
+    b"bNUC8hxr3dLfLC1OGyG8JLIIQkhWV1fpdrsNr2BWcJ79dsvxNLR4h6AoCsbDEVVRopwjFIJYKK7q"
+    b"9nj7oaO8qruOzTWTvELKiE66kmfpyifCqPsRGfY/U0x1aWWGcJoiTLnzX/zQ118B3CMfBCk9MePI"
+    b"MenOnL7TlcWH7XD4A2bvworTJbK7wjQ9yIPPSz5714BnX8zJKyhMg9sHCZ1ulzhJkVLiAGsdxmjq"
+    b"qqIsSwTQ6/ZQgY/+Z0Z6NJ6ys7PbEtp+ubV3PZcAgi4NBV8EF7VdiltseP9vblkJHARhwObGGmmS"
+    b"IIUvL0sBuq6ZTqcIKYmiiCAIkEohpQQn0MYwmUyZjMaYuiZEEAhJIhU3rmzwtoMnOBH1KacVRWkI"
+    b"g5RuZ3U7jlZ/Wwbdj/UO3vTA3umTDpWCNdz2se/7+iiAe+wvQRBAVaHPnCU4fPhaW5Y/bUejn7SD"
+    b"7eMuHyOSFL1yiCe3Mz7z5SGPPDVhOLVUxjNyUBFZp0eSpAgEVa2p6wqta3RdUVcluq6xxiCEoNvJ"
+    b"WFlbJ4pirBPkZcH5CztUtWmWvu0aWiE47k+N7AUsEULmP3QtI7Ik/EsgimL2yStjGsdsba4RhyHC"
+    b"Ocpi6nd4VXkdlQoVBARhSBBGhGFEEIbIpoYxmUyYjie42qCEIBCCfphw+/oR3rx5NRskTMYFtREk"
+    b"UY80W38milZ+JQi6v1qNByeDdAsrV5F2wm3/6r1fOwWwj3wQIQU2L5Hd7gZF8QE7Hn1ID3Zud6Oh"
+    b"EIGvz79YrPK5+wvufnjIztBQaUFpwImQJOuSdroEyiN4RZ5z9uw56qpE4PPkbiLoZZJu6k39+V2L"
+    b"FQGd/iphnHBhZ5e8qDEzd0ADCM0Lfl6C7pLwr2irjH8u6zwh5HLWZGnnX7pkPDP3qqGT9Topqys9"
+    b"8vGYcjohCS3HthTawGDiGEwdk9KhHTgkSZaxubHp4x+gqmrGozHFNEdaSyAkoZBsxj3esHkNd6we"
+    b"J9KK8bjEokiTVdvN1u9Jwv5HA9X7eJ5Xe0plWGe5/d+868+nAO6P3ok7cMxvrDQO3Dh/n8unf8cO"
+    b"dt9lBrsx1iD6a+zKDb70uOUL9ww5faGi0FAagXGSMOnQ6fRRQTh/Q4Fje/sCuzs7BBhuOOi4/VrB"
+    b"9VfFHDsYsN6BSQn/5xcNdz9SUxqFUyFFbbHM6F3CB4zN5pxhBDPhi31PJ/Y/tFhmBF2kMkvB6MUK"
+    b"NetuW/AIPZcwVII4kAhT08/gfW8MeN/rBFjJ+QGcPGN57Pmau55ynB6Ak4rNAwdJswxjHdaBdVBV"
+    b"JZPRmKooUM4HiYkIOdbZ4E0HbubG7Aim0EyKEiUTOsl63onWPxEFvX++vnrgs2d3Bk5YxRl9ju/8"
+    b"je+/rIxftjfQbhz2rVNJlrjh8G+avb1/YHbObbqqRHb6TNNNHjgp+ezdQ555ofQ8PCOorECFCb1u"
+    b"nyhK5z6ehm+n65oyn9CLHW87lFPVlo4LuDrNOSYtQaFZj0L+0vu32NgI+fxdBaOiRgSK2vd/eBPu"
+    b"/Mdi67qlUGCWwIm5qV4ID0ACgfSKNFcd13o1QZMiikVMMcvxG7BnTiKVniCSKEeiarbW4bvfk/L2"
+    b"myvUhQu4ypKKiEKFPFE6bslqTvQi7j6TUE7HpGk8z3xAEMUJYRhR5DmT0YSiqjGi5unReU5NB1zf"
+    b"P8abDtzK0dUt8mnFzngvHav6e/spr6t1+I9lEP+qdbbaDA69rAVQl/uH4nPvQcUpqCCkyP+22dn+"
+    b"R/r86VUhFWbtKI8N1/iPn5vyqS8OOHVeM9VQaIFTMVlvjW5vFRVE87RONOZSAZPRgCqfcNtRx0/f"
+    b"uUd/OOa+JxSfeDLm5DaEWLpBRT/R3HBjj04/5MJ5gzE+ip6LuQXOzIUqZ5w+kFKgJCghvImWnvsf"
+    b"iJnJdlhTo5rGECX836vZ3zf5u2zl8nP28Oy1pN/1iYJO4OhHjhuvUvzY93V54w0VcneHnfM1X35a"
+    b"8VtfDvijBx0HJmO++4Ypt94Y8dDZkFFuiaPIB7wsrJoPHGOSNEUoSaU12hqMs2yXI54anGKgKza7"
+    b"h+kn60yrknGR96WI3iZFfLZcNfdTGv7qa3+Kf/PAr1yZAvz9HztKfPAgLp++346G/x997vSaSDvs"
+    b"do7zX+4x/J+f3uGZkw0rx4AmJOms0OuvEUXJvES7EP5iwUd723QCw/e+EV6zNaIfVmyMx9RTzR+/"
+    b"EPEnz4dcGEoOrTm24gEnjgVsHUw5d96S57MdKuap+wxwmQnPN3mIhufvq3Kzz6H0uzVU/n4wemHC"
+    b"Z8oh3Xx3y0YpZEspZu8RCkcoIZaQBo5uYHn1tYof/Z6Mm7Zy3GjIA08Lfu1zEb/3UEi1V/Oe3oC3"
+    b"HMk5fp1iY1Nyvk559qzFIoiTZIF/MHM/AiklURwTJzFOQKVrjHNUVnN6us2zo1MEYYfD3eMUVcm0"
+    b"ztNQpTcldfppZ8X5wKb84kP/6soU4H/6b24DPcmozP+gty+8QSAYdI/zm3844ov3jhhNIddQWUWY"
+    b"9uiubJCkHcCjeO1qncAhpUMJwXQyRE9H3HBU8oNvMnT0CBlANTFkk5zDQcVOFfLUXkLSSbjlWkc4"
+    b"GXBoHQ4djjl3wTKaLIfqUji/I2dCnAlbQdT+kM3nwBFKgcKCqQmlI1KLvwmbna0kjQVZFvxMYSIJ"
+    b"sXKkytEJLXfcIPiR9wmORiPscMRYdvi3nwn5yvNwQzDhvSsDjqQVW1cFdDcUYQTZWsKDzwnGuSWM"
+    b"E1RT9GorwmwdlVLEaUIYR2hjqHSNc47CVpwcnUI7wdX9a8mrHBybcZDtHuke/MykHrl//eAvXVkM"
+    b"IAnAiWtNMX6ry6eIjcN84ZGaBx4dezDHSESU0Ov05zvemsXO9NvUzXn2Sgiwmmo6IQsdd94SsNnN"
+    b"MVO/w9YOK3bOG465gu8It/lUcZCnXgzYNR0OiCn2/DY3pAU/8o4uH/+84pEX/CIpBAZ8RU/4Sl3b"
+    b"lM9Ne3MfM9/tnMUEDmUcRlvUHKDxvt40wZi2NA0lvq/ANmijxFuAWDmy0PKmmy0/8GbDWjmlHmrC"
+    b"9Q7P7yScOpdzW5rzlmRAiCbpKrrrzftYw/VHNLdeG/H5B2vqfEIYRs19zKU/TzO9xfOWIowiimlB"
+    b"Pp5SVTXWwj3b93E4PcjR5DB5UVA5/d3nyr2PGilfupycL6sAvrgmX+WKfBMcA5tx/yNDKg2FEcSd"
+    b"VdJOD5C+4aKltW1CJS0/WpUF0lYcWRfceatCVPnMg5P1JFtHFKeeMfRtxdVqwpPbEU89p9i6LsSZ"
+    b"HL094khQ8sN3dvhPIuWhF0Mq4zDMUdl5j1/Q7N5AOKJIEMeKJJGsrsVsrMf0MkHGiHIvZ1DFjEvB"
+    b"cGgZDTRF6chLS1G5eUdRZQW18UrgWg0jvdjxjps07781pzPIqa1DxYpaBjz4uEbnhpvSMbHQyAAO"
+    b"HpFEkZtjFakoefNrMh56smZU5jjTQ6qQeWYq3IKkOlMC59HHTrdDkiSM9kaU44rCFTw+epLjB67C"
+    b"FCWlqU4kuOst/FkUwIFwG07rUCjB3tSyO6jn7VVCBtS1QUjRxNOLvHmmsYLFB85S5WNSZbj9loQj"
+    b"awbzUjXP4YWEjYOS3fOW8Y7liJzyeNnngUc1t18dkYgCZxwmr9hA84GbS7qizz0vRVSNBoSBJEsl"
+    b"3SxgYyPhwFbG6lrC+mbC+npIP7OkYUlERaAnuAt76HO7yE4Xk6TUYUpuQoZTy86u4cK2ZmfXcPZ8"
+    b"zfldwzB3jKaOWvsAczW2vO/GinceHxMOS4wAESmEEpwdSx54vKLvStYpsdaxtq7ory0WxgE2L7nt"
+    b"ascNxyQPPF1T5VPi7so8aJ5VQWkp+WyhtbUYY5CBwgqHxXE2P0/lDA6BtiYRyC3xMsn+JRXg1C8f"
+    b"myXXITiJENQaauPQ1mGtZ9PUpgI0YRChAoVoqFat+0U2ubKuKnSZs9WD192WEFUXqI2lrSZhLNk8"
+    b"JBntWjJTsWILnjoZ8MK5kBtTCdbgDDht6Jkx33m4pBdsMuhssr4es7ERcWArZW09ptuNiWNFoCzC"
+    b"lrh6iKsmUJZgDXa8jSuG1HlBoC1BrQnUhCwM2Mgirl0LcdcrtFGUZcBwZNne0Zw+ZzizbdnbM1yv"
+    b"RrxpZUIwMb5TPJQ440AFPPS04PQFze1iijCGIBVsHVSIZq/MhOJqzWpQ8m2v7vDE8yXjIifKukih"
+    b"MO7SknPOUdc1WmsPkzfFLuMsldVoHE6AdUI4JwPruOx1SQVwpmoYOFa5GQWnQd9s4wddcyPWGowp"
+    b"CHRAGHqc+6K82znyyRhpa645FnL1QYPdGTN75fb9RZGPuKy2HGLKg+OMh58KufbVEZgpaHCVxdaG"
+    b"VDj+whsEwVUhUQxClkDhX6gUuBIsjTOfq6TD5QNcMZxbK51PETJAhiG21DApGqvk44IUyJzj0Irj"
+    b"VV3Qx6EqLOZsgRnWaCOQMQhhkYFgWId8+VELleZgWlAZ6EQCFbY3s/MQkxW48YTXXN/hD9cFe6dL"
+    b"qrIgSDpNDrAohgForakbuJymEAUO6ywWO2dDzwpnzknh3OU1QF7yh+EKYnUFZ03ELAoVC5DVNYSI"
+    b"duFF65qiLKmqyoM+LeTUU6+mhMpx6w0hmd7Dzur4s0tArWF3xyGVv/mDIic1NQ8/bdiehAjrcNri"
+    b"aoN1guDQCslqSCgrMCWurrB1jdX+wxmNM4Z5PioFzpS4YuCfSsgZkQ89Hc8X1RmHq8FWDlcaXKEx"
+    b"RY0pNbbWSGOIpSHpSYJOgNHO/672AnvyTMBTpxwHZEVP1H43IhjszQzrDLb2kjWTkgPRlJtOKFzT"
+    b"rTRDGWdrY62lLCvKosQ097lcvm5B4FJhhcQisb7F9coUADzS4RxiHtW7Nne+BZfNojwhcM5S1zVF"
+    b"UVDrGtfU8MQ8FRSkocNOcmxp5ovhLYFguOcYjxxKgQwEMZoDTHnpguWxFyQCidM+Z46OrBFtdHy0"
+    b"6uzFpkS0EymLCARIhyv3wJo5miOk9L+ia2yVQyARsnFl1uGaD6yY3WiryuiI+qFXghpsDVUluPcp"
+    b"KAvH8bBACUcY+fXZHTimE+abCQfOWMzEwMTQjZv+xFaZ2zpLVVWURYHR9UX1jEtIDp+jNIGV+DMo"
+    b"gBP4RZrRpWdRvVv278sY+aIFy9rmpkuvrVIp4jih1nDqnMG4ADPVmFGNLQxOQ5nD3gWLNf5losgr"
+    b"3RExRdeG+54VjAuJc4Lo8DrRVt9vgDmbZ5ExizZCCBAoCAOoh1BNFwoSSIRqhO0ctsyxtkYkgU8h"
+    b"Wks6e4s2P2W2guFqjMpCbA0vDQIePgVrSnNYVQgBUegVp64dO9sOU4OrHWZi0EOLzR15rTh5Tvs0"
+    b"L44RQlBrTVkUPs3bR4tySw+4EI1fBYlFYJE4IZ0Tl9nnl1MAbRvkY5Z3ONdU31owrGv7VVog+WJ1"
+    b"jDGUVYXWmiAI0BaeP63JSfxurh0uN5ipYbxryKcNgGSbPF45VinZoOKJs/DcTkB8eI3oYN8HU4Kl"
+    b"be9meO38fnxOKOIIR4md7oJtCgnSB20ikPOIHGNx0zEuBJEohJL7dtu+HsIZXqcg2owRWch9LynO"
+    b"j+GoKkhETRg05STncBYmI0exa3Eji8kdtvauaScXPH9GYxoIuCxLyrLC2MWOdy1dXI4MFrfnFcDv"
+    b"eicWinBlCtBMUvDWfpaHNrtq3kGzTwX3BX7zoopzlFXFeOqDoRfPWbanoTdPpmF6aIfVDmucjx+a"
+    b"7CEOZ6NcHHnlGKiM+EAfKQUX2fyLch2/sCKJIFa4yQVoTOi8oSNQzU53cyvgygo3HSN6ISKWi43Q"
+    b"rizOYor22wcCtRYz1JJaO3LjHy1u+kec9bpnDbjazz0QDh+gSsXz5yw7I0dtLKPJlKrWF3NZWm85"
+    b"E0Gbe9RGDm3zYfwszCtTAGt8YOTdp2joOPud7OUjy4UsvBceT6ZM85Lawu7IcvKU9gGYBacdToN0"
+    b"vipnrN8tQkCoBC/KLmddzG2HDa/aHGPKapnm5dw8AFraFVIg4hCRZbjpBSgmrWygucfGBSxdxmGH"
+    b"E1xdIFZjRCTnqdsirlhejnl1sK558+GCE6uWZ+qYbRIC4RDOxxHGeHxFOB9oop0PbIXkqVOOceFR"
+    b"x+m0oCyrZRqCaHMNZ5tRXCR6ZiITAicETgrhrlQBhBUL3HPm+q1dRNPzRonWztjvEZqrLCtGowna"
+    b"eRLEqIRnXrRoLef1XKcd0ie087eRwB4pT7kuRzYE3/Pamr7MqYejhXLuU8r2g4pAeeFXY9xwG1eb"
+    b"fe1fi+rPHIlodqSrDObCAAKL6Mf+98Qi2J37jNazutqihxXH0oLvuaUmSyWP1F1yG3iB20boDi90"
+    b"478X1jGtJE+fhrqBnGtjGI2nGGPmb7fQwP1008XtLDZdkwEIgROSK44B5otrm9Eqdt/D7r8FsRQq"
+    b"zfXDGsN4NEYbH/EbJ6mt4ImXYDRWoH26hXZI1wroHZQEPFT1CbOA732T4prVwoMekyl21vff4gLM"
+    b"Aj9HQ89JY5zQuN2XoKwQbpkr4Gk80k8Pba2gcw4M2GmFOb8LXYHoBA3iyYJfMLfB/m/NtMaUNRLN"
+    b"nYemfMerBXsi5uGy54Oxhedpon/nA14Np7clJy8IjPPzC62FsqqZTPKWuxULJb0UEXZJEF74FoEV"
+    b"uCt2ASBmoHcL9bnI7bXWsqWZwuOBwsFkmlNWdeOTvG+qreDkBbj3WYmuvE/EgGp2vXMO4wSPVT0u"
+    b"EPPW1ya84Xrn/XdTvtWj8cKcXxQKCEQYIgKJ23kRN53QKla0hC0QQjZASjs0aMgftcXsTrHbgyYe"
+    b"UI2SLULwmUCctuhx1RS/ILIF732V5rarJY/XHZ6t0vlGUqKxMsa7v0kp+dyTivMTgW4wK9vgLNO8"
+    b"oCzLS7jf5fVv7zuHwEofADopvRt4GSz40kAQBtxsYdycDeMu+fZtGrWY063KqmI6mS48Q4NMGSfY"
+    b"K+A/PJZx1+kOzoi5AgTSV/POmpTHq4yrj4e8+w0hYTEAZ5n1YtrJtAGSmkd2rfwsUBAF2OFZGO+B"
+    b"tq2ewratFCw5WRZGxdEIqTSY8yPceIrIgiZeaGMgDQg21ZhSL3J3Y+kz4rveKOj2JPfmXfZMiBR+"
+    b"7NzMJRS15Pee6fJfnk3ItbeQdrbnnAd/xpNJA/yIeRYgWrGH/2KRqrsmG7KNFTACzJUqgGv5uHln"
+    b"jmsW+jIqMOfgCT9+bTQezU3/zJD4oN9bgdPTgN98coUHL6QI54PxOBRUIuCRukfaC3jv2yLW1QCT"
+    b"F8tNPnWNHs2Uq4VPCIEIAly+hxtuYyvTzP9x+z3GbIUXlq4l0PmHcdhCo8/t4XQNUcBcC+epnUNP"
+    b"qhbzxb9WPc65enXCu+8UTIOIr5Q9rFC+SgkYI/nDF7v87nNdBrVEuyZqd2K+kwVQ1zWTybRR9MWi"
+    b"X9QF2dJtK8FIgZE+CLTyChXAWjF3xj42E/uRhqXdPl/85uknk4lv2ZrpkV2YNuvEHKg4lQf81rNr"
+    b"PDHqoKRAKslztsc0THj76yNuPpRTn9/1QmwRPp0AM5niynrepwcOoSROT3DD87iqoukj3xcwtrKH"
+    b"usbVumXh9gU6zpMB7LTCXNjFOeN7IuYWwE8ys5UB2TCEm0Vx2qG3B7zphoJXXwMnbcYLOkMpj6V8"
+    b"7lyXj7/YZ2SUT0KFnHMQ7MynN4Iuitz3SohFDjDvO9y3G50A0yiAlWCUcFZdoQLMoFVnW45/H/ly"
+    b"/xvPTX9ZMp1OWr/u5rWDhRXw/C0rFCfzkN98fpUnRilnXIenTZebrwt5x+0Otndw9SLiF+33qjVm"
+    b"NG1lJg3OPzyHK8uGLeoukvts9zvncFr717/YBLZ2QxMPTErMYDivyc6AHT1t4NlLwBA216TjId95"
+    b"h2VjTfJA3mPXxPzJhS6//WKfUS1xHq3zgt+Prc6CaesYjydoo+f11rYnY9/3Vi2sgJUCc3kk+DJp"
+    b"IO20bxEItrlqy71P/nttDKPxCDMbuNDeeTO/5pF5b+Kk91VPTyJ+7Zk1PrWzQtQNedcd0C32sLle"
+    b"0j+3MD++/DmZ4Kq6eS+Dm1zAlfli5/8pl9MGp02LZXFpRfCBHthJgZlM5qtkC+/7Z6ikaKVBrsFQ"
+    b"zKTiqnTMt98uGKuA3z2zyr97oc9O5X20EKKxsn7n21Z9ZOZtBAJd14zHk6WGl/1KQBNsWymwylsA"
+    b"K92VZwGSRS+Wc8vWc7lzbvHUDsdkMqaq6hYrwC1lDu3PtlEcKb0ynCpDztYhb7zFcHU2wIyL1jAI"
+    b"x6Ig5eZ1Dqdr9HiCcxZX7OHKiccVlopVLMLTpZ1Nw/Wyl4oFL7nFrHGYPMeVBVhHPanbxKcFItde"
+    b"MyOwwwl3Hhxx0zF4ehqyU8t5mcw2t3JxbaV9C/5fiqLws43hklZ49vdWOe8GFBjlMOoKy8FOqgaz"
+    b"bAFBs2rgvjedwf9FUTKZTpsmi4XFEPvathcVwEZJhEApvxOu2dS84egAN5n69HAe23l/J5RABiBD"
+    b"EKFn39i6wk4HuHLIjEe16BATS+iQ2Je1OOPLy/vDBNFenjYA7xzOGMx0jJ6W3nD4ocKIoPmQLJDD"
+    b"Jto3NYSTMe88MWG9Yxte4r4S+7yYxiWtl2h6GcfjMdroxcK2XMDsdXRLAXSAMC/T/XFpQojz1UDn"
+    b"bLP7xELTZ5/lYqW10YxGI6xpm41WSLyvbj3/JLy1UVIQS8HNnRy7XVKtCF9BE86HzAKEUogwhChC"
+    b"JKkv2Tava0Y5QmhkG7C5SPD7ltVTZnDGo0/CtVfy8m3iTkM51KhOROe61aZNzccT1JWPK7TPPuZR"
+    b"uRHkE0u8N+L6VHJukvn4wSxmFC8ZHLdYtv3Yi9aa8XjMylI7ekupJdjAzXe+DRdDsr9qBUA3Urau"
+    b"bZ+WAZdmq1nntXI+qKFVKFr8/2L4alaQkw2//mDHcjypePFxTZwKVg5IVrckyXpGsNJF9lcQnS5I"
+    b"A1WOKwp/+oMB4xT6wgRVWmQ3QDb4/ctUK2bRlRdUuzt8HwdvvsMMmBL0xFGPHZ01hUwkKhS4SCKy"
+    b"LoQxrnbY0RQzzCn3pox3a/Z2HLvbFuUst/YrvjJM2av8bGOfOYh2Kr+8EffbBeFdQRzFZJ3sonFY"
+    b"rgkCjfSWQAe+vnJlFsCH6QjLIkK56DVck6IUPk+duQnR2kn7W7abaFnMuPzCH84QSbhpU3Ogqxnm"
+    b"MNwxjHYNO2cCDrwqZPPQKmk/BTPBTka4WuO0AN3QHzox+jyYQYmrNC5WyM4CvdtPFJnn8Xbfs7Wt"
+    b"QGstTOHQucOWjnrqkKEkyBTOei6DEAI30Yi4IsgyzFqPSRFy+qzjwrOGMvdmf3MNVlY0xwaW8U7T"
+    b"teTm9I2L1nfJXbUsqbOO8XhMGIVEYbzYnE2aZJVsPgRauZetBl7GBTRIoBNuefe3a74CXWuGw5np"
+    b"3xdFi/1BipiTRqV3mw212tGNHDdu1igMQQRSOayGfK/m3D3nefzJGnfjVdz52i5rnRDcHk7PwBeF"
+    b"zBJEpGBc4Rp+nKs1MgmRaej52xe516biuU+5503GFkzlBW8qHy/UE0/9itYiZBrg6tIXzhDIJMPE"
+    b"KS9eENx1X8nayQuEk4JKeyWKIodSgkxpbl43PLOnqKyb9zEYQUP6WDABl/WyTUrxpNDxaMzqaji/"
+    b"cW/AnI/+A4EJfApoxJVaAEeDkHkXMItql6d3OEbjEVVZte9ySUEuVuhZrX+Zv7/ZsRxbKdF7Dqk8"
+    b"MbQ0FtE0mzx60nHvowPufqjiXe88wGtuXicTL2HN2OtAqBBphBtPcYXxQZmQ2GmFK2pEGiIyXx9Y"
+    b"esjGxbWLWA5P7dJThykXo2N1Abr0tDa1EiNCAbVASIXob3AhOsif3L3HH31xwJkLlr/QlVwTOoTz"
+    b"AWzSsCutttywpulGIaWR1I0hk23j1NrQS/ALC0xFAHmeE0cxcZy07YR3AUpglEMHvsJ6RQogZgxN"
+    b"Y+cVOmZ17EaQeZ4znUyXd81lrladaNFfJxetWtdsaTpBzdj4B4sSga4EzjoKIziVh5ydwOjRKc+8"
+    b"cJLX3Nrn3W9Z54b1gKAa44RDdiLMjo9f3FTjCBCR9D5+UiFKjUgbi6Ba5dxWlGW1w+SgS9ucKOqv"
+    b"OnfUuffVMpKoXuSPmQkC8nSd+57v8Ok/Oc3jz+TsFoLCCk4pxXHlhR8H0Jx4Q60dW/2KI92IQSkI"
+    b"Z91Hwk8UaccBbeG7GWGlZcFckxVIKee/74TDKLDSYQIwYVNwuyIFsE0WYC3OWm8FZpi68FSv4XC0"
+    b"NGFTcOmgS+wzDLPjWMJG+N3IccMhHznbBpINAohizxMsjOBcrhjWktI68oFj90sDHntqwhtvS3j3"
+    b"bYrDhx2y28EGnjSKcbhc+5NBm13vtIVx5YGbNETEi0e3GkzpPEXLLBsvUzrqqcVZn4IGWYBazTD1"
+    b"lCfPxPzB44YHn7rA9sSSG0FhJYWBM2WAzgSBsqSxa9rRfOSfCc3NBy3P7Dm0E1StruNLjax1s4kn"
+    b"86BwsaO00YzGE5wT+KkzDQQsHVaBCwTuZWoBl8kQW/6xFSjNzZN1GGMuLfBWuLCciLWPY2mOaFNw"
+    b"cAWuPmCpT5mm/OB/N4wFdQVFpdiupS+VGkHtBIWF6TnDi58eU08FP/HdAarXw0QKV5qGi25xUw37"
+    b"TL+rLK4qEZEGKdBThx5Zf4rtPtDClI5qYhduQoBKA1Q/ZfB8zv/xWcsDp0pqB6WVlKYp6FjHwChq"
+    b"IAkgDBclPGcdtrbccsjxJyehnkA5619khv65JSvg3KXq8LN4AWpdo2S46DiSzJFAp/4MlDAf+rq5"
+    b"n3QtvL2llguJL4OC+yl0jeVw8x5BJR2h8h25NxxzdEODrlrTuh1IJQhCwdQqcqfm5rGygqkWjGoY"
+    b"VvDgc47RWCDiqKnWtXga2uKm9XyKRBuhc6XBDEr0yDaRfIvuhcBWjnrs12HWpiWkQHZjZCA4tRvw"
+    b"+HnBsIaR9vekGz8YSBg7hRGCOHJLEDFAXRkOr1iOr8/a1X1GJPcRrFybj7G//Ltv07WJqi4QXvCq"
+    b"QQPlFSKBxu2LkBcshQUQdDl++svFAq3gLxTQiR3XH3GYvMbqBeYwe/ggEhQEBEoSqYZM0XTuVlZQ"
+    b"W3hxx1PNhTWIOGoBQc2n2mInjRLsW4elIeHMMhVP1KjHBqdbIZkAqUB2E1xleOKsYK/0h1NVxjN5"
+    b"ZJPVpAFoIXFKEgQsj6BxYGtH5GpuOuqILqEAc3DdOfY7hBkXcN/2WiiN8MJ3SuCaQNBeaTHIZwEe"
+    b"zbLzxgiz9JaXDPqWmMHL6N88/RPOj1RRjs2+4+hqRTGoPCw7Tzf8PahIsHowZKMD3dASB36x5sUW"
+    b"AcPc8cizGiqNjNPZkN5lJagMdlx7Tl6ru6ltqebFbAP1yODqJRK8txCBQCWSYlzxyClHqRdmTwpH"
+    b"KB1Z4OiHjoOrsLLhgZ4lvbOe/VyONNdtGfqJXw8lZy3sM4Yyl99gFzFCWpR42VQDG8E7JXDBlTKC"
+    b"5jvfIuy8hLcwT5ezKJf5+Yw2Jlvt20o4rj5giKqCaqyxZlH2c853Bq0cinnLGyJ+4B0hh3uOfuDI"
+    b"lCORfrFBUGrHwyc104nxUPH++uiM0VRqXF63zgOamc6mq2lW/h9bbNU6R5BFjV9IgQoF29uGR894"
+    b"FF8KQaT8ffVDx2oE124JfvzbLa+6FTobaikQdk22kQ9rNsOaI6uuGVHj5oMo2g/Q5qFeXK3cpwgC"
+    b"nBTN7m+KQo0buCIFcKYpB5uF8JeIN/tT/YsUbN/ub8ybn+ThNT4LHdetV9R7BXVp/Xs2OhDEkvVj"
+    b"KSsHIlJV8f7Xa77rnRkHupa10LISOTqBIxTehj99xnF+xyJmZI32GrY5ILnBTXSrza11tw7qsUWX"
+    b"tllwsfSPQnjCiZSC58/CzsRbjEQ6VkLYiB2bkeWaTccH3x/xhmsKQuVYOxqycihAqkVhylpHVRjE"
+    b"tOT6LeMnkjR1EcE+AvIlN5XY95zLqZadBYHzkvDlFeAyULBtQOUWQa0diS4hfq3PSzi6m1cDae3+"
+    b"mQXYyiyH4pL8gvf/M5ApyhSrRxKSrgIHprTE4wHv+7aQtZUeD3yl4OkXDWd2LMPCUUnHYAJPv1Bx"
+    b"7GaPDC5a2i4ms/j0EN/+1VIUPbWYwgM3C26AaIS/eEhTGx55QVJqX8BKlGOzA1dtSW66JuCOW0Nu"
+    b"3hpRvzjBaN/htHIgIIgEgzMaU/k3NLUlH9Rct1qzkigmulmfZlda0UT/l+TzuaVlXyp+NgUhp4R3"
+    b"BYHwfR5XogDGilkAKOZU7VlzyLxN7BLa1+jmvHu4VS6eAUCBcEgcJ9Y0cVkyzC1Ge3ZNuhKyeiQm"
+    b"TERDRffxRz3WJPEF3n5Tj2+7MebMtuKhx2rueVTz5Cm4MLE89HTBW69dVNBotwwurZ3DTZtkX3rP"
+    b"X00tdT6nurQz7SUByEAwGhm+8qKfMXR0TfKaayR33hxw0zWKtU5NoHcwu0OqscNZ6ZVHCrprAUEo"
+    b"2T2tqaYWpx3FRLOWVBztxZwdt4ZStaqul/aqbYyg9RPfCIJREjOzAMrDzFekAH7n24UbMMyjaMds"
+    b"4LGct3HthzCXwh6xyBpmkW4SwFW9impUobXP2zubMauHI5SaNVAsMhCTW8wkx5UTIic4geD4DYp3"
+    b"HlY89rzkF/844rEXYDiW9MXsjIFloS/tJGO9K4gUOrfoiV3s9Mv3XhCEgpMXHC/sWl570PJX31Jy"
+    b"7IAhiSsYGxgbLBZTSmwl5/tjZhyTnmQzDNk9rcnHBl1ZmNZc29c8eFbNd79ozTa8iICxXxUcqEAu"
+    b"qN8N2mblIg28YhzA6ZbwZ3j5bEc6h1SKTrc359S7VnQ4By1ajUOzsq/XbMdqotkKcvKJH2Wycihh"
+    b"/WjiCZOWZQDK+s4hW3rM1JUaMy6xwylZNeT29T2+87opo4nj9LZECrXY/e2Fa2d0wjdgEsRYVOte"
+    b"3WXiGV8UlVLy5DlFIh3fe92YE9EuwXSIHhWYae1ZyMbXEaxux05u7lLDRLJxPKS34aeB5RPNVWlF"
+    b"J1hkSvvTwcsJn+aeut1uM3S7mQzSuADjqWHuilnBzsml4M/3ybdvQ9DpdIjjqOUW7KURqwZEkS3s"
+    b"4FinIigLrBCsHEnpH4h9utTCG2ZkDWe9udS5893Ete8ldJpmkR1vu2rK9f2ax1/QHkl0+4Lm2RfW"
+    b"a6LsdwiObhJetUV2pEO2GRNkgd9Frchwf00rN4KnzznefrTkNVulb2bVnvaFETgjfCGpuDh28uvT"
+    b"pLeBYO1wSH8rQBtH15YcSnXzthenn5cwBfN7zDodkjRdcCWFmJNCZ3jAFeMAfufZZVawbaEmziKl"
+    b"oNfrec1zC/dw8W0utp4AYmU5GucoKVi7KqOzFvmCjWmGMbjFUIbF1xaTewCFpqnSGdv8DaxFmndf"
+    b"NeHFs4ZpJS4iIIkmGhW9lODwBnJrBdHvItIM1YsJV2PSjZhkI0LFajmTbJ5ZSsH5XDEa1bzn+JRE"
+    b"Wq9olqbPzyuCKQWmnMUviw00r/I0yi0krGwqVg8FBBiOpzWqPVjrZTKr2VdhGNHr95rpqQutNQ0T"
+    b"2FcEfUZwRQpgZ/TdeTnYzluxXGth4jgmS7OlOgFLceHF6rAaGU6sWVaOZsQd1RSbXPMedo5Azq1B"
+    b"oximdpiiWexZUNo0lxrtuHk1p+8KdqZyEbXP0Os0Iji0RnB4HdlNQSlkEvsBEWGAyAJQgrAXkB6K"
+    b"idYjZLhoCRaAUoJT44BbVwsOZzXGLIQ7w0q8+fft37Ouamdb0GarpDtzU91VyfphyfVrFb3QLtK/"
+    b"JvW8nBpIIej3e0RRtLzd5owgsYCCr9QCSJoJIbZt1tvzgZqbEd4VBGG4lJpcdNOziNbB4Z7h4GFF"
+    b"mIq5Yrl24cnsE34ThFrtqHMxVwDmiuDNcCoNr9+YsDti4fOjELW1QnBkHdnP/IwgHCJNIY69VRAO"
+    b"mShkokCCDCXRSkByICJaCRHK9wBUVmBKw5u3CpRrupib4tX8fjTofHFfy6RalkCoeYUPR9aHa48Y"
+    b"DmT7zy5axlTb65ukCZ1O1sQvYlH/AKySuMYC6AD0y5BCLw8EiYVQ5qZsn493zhEEAd1uB4RsaEut"
+    b"vb9AdueYwO5UcuGFiny39kMSZoqzNI9n1kDpmklkXglMMfO5CyWYf20dx5KSpMypkMj1HsHRddRa"
+    b"17eLzfFlhexkiKAZAyOBUCG7kZ+L1NynihXxekR6MCLoBkxqyQGZs5lq325rxfz9Z/drK3yePweg"
+    b"xNySLpSgFa0LT3gZXTCcegkGpZyDUMuT1sQSGqiUot/vI5Vq/dLiDzz407iBQKBfBgq+NA7Qdtvt"
+    b"ClqbmNDCU7MsoyhL8sUk5yWVbRuyc2XIczsBajwmXQ/pH4kIIuHHuc1atGyrCmkXw5pMQ8wMVMsC"
+    b"mIWyKGvZ6kuCIyuoRPkdP2v6aO5HpCmEoccAGnRKIBBZiKy0ZxHNsDYpUKkijiUr6wEro9LPlwJE"
+    b"AyXMXZEQmMLhjPCE1Jnvbwif88xIejxBBJJibNl9saYcwWOTlN1a7UfWLgkEdbodP1h6jrSJpbW2"
+    b"SnhKmBJOK9zLEIIuNyHEzcntohloMJsVcDHWClJJet0uSqmLGizm1OhmY0+04PG8Q2Ulo1MlO0/m"
+    b"lBOH6oSoTCGagQ1cJh3U5ULoM6jazSZvZDErtx4lXOvOLVT7RkQYIjsdX9ZrnK1ojQJX3XgxM0g0"
+    b"lEjhEIFg5USf3vWbvjdwbq0WD+Y0/t7aIGSLUickqFAQdhVBN2S657jwVMlk25CLiEcmCbUV866p"
+    b"BcKy/BFFEd1eb0EmbxXQliyA8vRwG4C9Yhdg28GNW0pp5uhqC093DqI4ppN19r2SaK2/73zVVvDM"
+    b"KGIQJKAgH9bsPDFm9FIBcUC0HqKyxeiWJbfgvIl1eqYELV+rFNENx4gOriKjuNXFu7gV0ekggqBl"
+    b"Tj04MRsXKOMAmUUXcRxEoFDdlOjICsGh1WabNR/NfVjt/Aii+TZszL3wOz7sBsRbMU4G7DxVsPv0"
+    b"lHpqiGPFGZvyYq4wrYRhmQvYCKvJvPzB1S0FaQnfj4VpiCBSzDOBK1IA4RzUTbfiTMtb3QVLQc3C"
+    b"N9DpdC6KSmlt1tnUmWGleK7okHQDEI6qsOw+l3P+oSH5wBBsRoTrISr2M/vabsjUPiOYdd3QdCoH"
+    b"Rw8SX33E09nDGKRcOr5NxAkiTReNPq3OGjdDqxSoXoQIFyvmAJHGPmiUkvj6g6iVzpKQnWVhmWZR"
+    b"jRDIQBB0FMnBxA+QOlVz5t4RgxdL6sohA0nUTXh8nFAYgW2OwVnEj2KehYA/pDLNslZAuZwlzJhY"
+    b"ToklPOCKgaCFxFog0FKL9qKhqX0FSs2xgSVmC0tBPsYJnhqmuCwjiiXWOarSMjpfc+7BERe+MqE2"
+    b"EK5HBD3lU7LGJVoLum5lAw5Er0N8y7XIIGiipAARRYtIVEpkt9OMg1m2TXOFaOA3ESlkL17QdIVA"
+    b"9bzlAIlMI6Ibjy44hU02YKpW66IQqFgQrYXEBzKKieDsPWPOPTxhvKuptX/fNAsYyYxnx4E/Jrch"
+    b"49i58BebPAgDv7aXnPezXBtwcvYhMApx5eVgK1pSa4EagNjfOcOyqU2TxB+o3ApKXFv4VmCsJ3o+"
+    b"n2dk3WgRJ2hHOTHsPZdz7r4hu88VfqhCJ0CFYq4Eup5lKgLCkPDGawn6qe/0paFqx+k8QBJpimhO"
+    b"41jg/IsmU1pAihMC1Y0QSXMecKCQ3c7CL2tLeHiF4PjWvHjvNPjji8Vc+EE3pNYB574y4fQ9Q/Ze"
+    b"qigLOy+SIQVpN+bRYcigks1soJkFEEsWAATdy1jXi3yF8DveBXJmAZy70nKw74pYSE9Y7xYueRSf"
+    b"a5WtGoy91+1SViW61vNCyJISOMi14MHzETdcHRIEhS+MCNc0UzryoaEc54xOVaRrAWlXIgMQxvqZ"
+    b"goFvKpVHDxFdcwQ3Hc9vygEiSnDK+3vR7cyFLBAtnRXzv3CtSFooierHvrkkTZFxtHhtZ6HWRDdf"
+    b"hR1OYG9MXfkHVAoIodKC3edqpns5urTzQy795FYfd0SxZEzAgxckdXMohZ4P0GjTwx1xEtPpdC7T"
+    b"a3EJnWh2v50VhS5PCXyZvoCl4RBu3uw4T/9meW5LGVwTP4RRSLfTYW8wmCuNFc3QR4/kUhnLExcc"
+    b"JzcDDqcSXZsmnZ2NOvc7vaoM+dgSRIKkK8kyQaj8jIGg2yV+1U0etNLacwFm7J0wRCYpIpTIOF50"
+    b"386Du4Yu3WQBvk9fzNm2Ko1wmUb2Mj95xCwoUa6qkd2U+FUnKO95wn8vBUXt29rycY2pF+5FNYGm"
+    b"VE1bu4Q4DbhvW3Fy4KitW0wIawXN4DdUt9tDSXUxj22/EZhBDw0hRCohrJpFQldiAdrmf1YNXIKx"
+    b"5h506ewe0dLcLMvI84KyLOZ7zDccOYpSY4VBS8s9Z0K+60iAkPW8WONo3ruxHEaDqS3V1DKNBd2+"
+    b"RK4HpNdeheoluL3tfR0Vnhhiog4EgkAFyFA07quVYFmLiAI/61/IJi70v2Nrh806qF6HRV66gDTd"
+    b"eEJ4sI8+skH10Bn29hyjoaWq/brMMwvpx5/JBneQUiACQUHI3WcU48pSWkPtwDSjc1q9H2RZSpLE"
+    b"jY0S+1I+sdRcPtuPpgn8XNNscOV9Ac0Zf845MYs2XcsFLPWyX4IpDiClDwhrXTcMIz8AUVtNKBxO"
+    b"+Ud9bCfgDZsh62FJXfsClBDC59+tG5+BKXXhOF8YJiT0t9b9bF9t5mlfuwvp8edqRo+9xMbRjJWr"
+    b"1lg5tkW83kfFIcJpZD5E2Y1m7o+gzism56bsvjhidGbKuW3Hbe9a40hqsWL5RFJXa1xZUK30efHs"
+    b"WcqRnc8GEPjJ5FJ5wUvljZOU/iOOFE9NIp4bePNfGUdpDFo4nFDzwY4eZV2U3feZ6aUVn9VnXDMh"
+    b"xFcCm4/Le4CXsQCuPSlslm8vjml1OGRrEsgyLcRLIU5iOlnGcDhC6xpnDWrGrxcQCMFeqXhikPC2"
+    b"1Sn1jBgqG3KGdY1cBVo7ihKKyk/UzMOaejom7iSLXG52xIrzE8sfezbn/MNjbnxhm7MPnqK/kdA7"
+    b"1KN3dINotYNKAz+xezBicm7C7gtDds8VTAY1Wjseynt0b6o5ckAta/psI1Y140HO+aFF545AQexH"
+    b"GBAo5oIXTYqJ8N8Thjx0NmJiPLW9bvx/bf2hD1IopAro9nqEYXhJA77guFw8s71lARzyz6AA8xEx"
+    b"c+E36c4lNeUSX88WyDrCMPQndBnv460A7RzSCbRzVA4e3o15dS8iFvmcEOec84tTOcrKUlY+JjCW"
+    b"5kAJR5XnuDSYByAzCNc5MGXNi2cLHt+LOBjXrLqaYVkzOjdGfeW0J3hGAVVhqKcaU1m0dk1BUnC+"
+    b"DHlwJ+CW0wXu1ckCFZq5GgHO1hSjAm0clfUfhYFQC+II4sTPOw5lM1CjMf+niojH9hTatYK/+Tgd"
+    b"gXaWJJSEQdDMTRYXrTYXxYALRXBiEQQ6JS5HML+8AggpYTY8aU4MWVS2LhrBM/9D0eTqFl37o02c"
+    b"syRpSlVX87/1ASGN+YMXx4qHd1Ne262otKGqHVXly7yzCeKOhszBwsxq27Tyumh+Qw7vwqqpZud8"
+    b"yb3DmF0T8NrVklf3p2TaUDRnHhlTU5YNnN0QVkc24MFJxv3DhJ1KMtyr0bVBBe2tJMFpnNHYuon0"
+    b"GqhCSO++qga1lBbCQMwtg3WKuy+EnM+hsqAR88xotsxSSbIs8+P2i4IgCFBBsDwOd78qNBHnnBE0"
+    b"+xDiZYGgy6PEZoEzz/yLQCDnyJSYExFmN+Wc82faVDW26UkWQpCmKWVRUhT57DAjnw1YQdlU/D5/"
+    b"NoWy4lg4RTkNeAq5EE3hpXlX2wyWkq4Zuy6M79MP44VtbO7xqq7jYGR5Lg85WUScnAa8Z31IJprD"
+    b"lpomDdvgGQMT8onBCk8WMUrC8bRiK5NNsCWWdpwrCkRH4YxCNtO+/BkH3vQrJVCB/xpAG8E0Vzy2"
+    b"nXDXdkBhfEeRtmJpj4EgSVKi0ANZxhlMZVBGE4ahr7e06Uqz+YwtLrltLMCcX3bFFsAYv83sIhZw"
+    b"8+GQrkVaWLy0MYa68idZzX/e/KNszrir6spP1WgsgAaE8dWyl4qA3z+/yqv7Ma9fnbCqCqrK+MBw"
+    b"NkWjGaQghI/g9bgCFHY6RXVnE5q8MsZpwPe+d4uD+iR3n664exhz927Mikt488p47iqscRgLtRX8"
+    b"0SDjsSLgeFbzpn7BnVcr3vDmLVSgFsQOwJkam+fIrIvOtZ/0oWapnh8EMVOENJIkccDpMuFzFxIe"
+    b"HYSMjfQtZc1GsC2rGgSBJ9nsI4UaY7DWopRqKQJz4QvR2ohzeHuWAVyhAni276KMKeaQ4WLEy2yX"
+    b"aevPCdK1nheILn47RxxFZFnKZDxZgEKzwR0NbXWI4r5Rh3M65o3rU27oTomqkmlu0PWiz0AIEM5S"
+    b"D0tcFeOKHCMjVJYt7lvCgRNdXveWAySfOckRWfCJ3YxCN5BBk+xos8x/fXVS8O7VCdccCnjV2w+x"
+    b"uhl7azbz/dZhhmOoK2xlKfZKED4ApDlpTEjfEdzvhhgVc+8g4UvnI04XvnW8sr6n0LTed7b7O1mH"
+    b"YKmqujD6zjlqrTHGEAQhYRT52FK0Tsxu0r4ZGCSEWBoi9VUpgNZAqcFR+pkriKhp55pRvHGWujaU"
+    b"lZ6b+6Wdf3GAQJZ1KMsKXdWeuzY7NlAuyBO5gZPTgJ2qxzP9iDduTNlaLZhOaorCLM0vLAYVJq9x"
+    b"lcbqITKKYFbtA4SpOXxtSjVawz20x3sZo2t/OolrhqDMqF3SOe5IpqyljquPBNxwxzobB0KcMY3d"
+    b"87OSbVlhhmNkJDC5oRhU4GYWwKd83W5Ap5vwXB7zhdMRz4wUU70QfGW9+5v5/lmgnaQxSZLsWze3"
+    b"bxU9Za+uvZuNkrQpa/s8UyQJLgz9qFwpNEqO3cvkAZdUgCyM0eMKZ91pgSitIelLw2YUcC4HaQ2T"
+    b"0RAVRAjkYrJFg9w4d2krEChFt9NhUPtj2+x8Vy2w+DYN4IHdmBcmijvWI+5cK+glOcOxL6bgLPle"
+    b"iZ5WSOOPdrPjKWql74dbFBWuKhC15vjVEZsb65x4oeTUsxP2zmnKyvjytPEgV5Yo7jgecOzalINH"
+    b"YtKuwg0nuChARGHDKgI9GOMqDUFINa6pS42UPrVNIsnaSshQpfz+mYgHdwJGtaAygrIRfG1Au33C"
+    b"d57l08k6i+rnJYQ/W1XZmH2LoKgqKmNwgYIgJL36BDaOsZMKGYV7TslnXu7cwEsqwLHNNap6ghM8"
+    b"HATqrLX6RFJVvPFAwDNjR60NxWiACGPitIMKwjl4+DINbdAckR4nJUWe+8JF86CzsuqsENIQkznv"
+    b"Aj57VnFyEvL2AwHH16aMhhV56SiGBXpaEjYMYb039BU/o/0gaLsgZGSR4rprM646knDudMnTT455"
+    b"9PkKJR03n4i4/touGwdDwlgsZgs0PkKUNSIMvNsa53NzXIwqdOWxjW6qSHoxX5mmfP5cxEtTSWUW"
+    b"O76emX3XardoUcSyLLtEsadxtmL/936+cKk1eTVFI5BpSrC2xsab3kShLTJUxGn8aBAEp15uSNAl"
+    b"FWBnPGE9cTghnlKB/EwYqZ8qJxVvXIt4/mDIZ097n1hVBdOqQsUJSZr5o89ZFDQuNmPOB4Sdjj9g"
+    b"0hifprgZSbIhNMzOD2pOlXEKnh6FnC8Vr16NeHV3QuByTGWoc0M4O5hpWmLUCBkGF/EZbUNwiYTj"
+    b"qsMRLlzlY89oru3Bj9wq6Hebxoq6yfKsB6SQwrfKG4fJS6gNIvS5UDmsccYShoodlXHXmYzHBwET"
+    b"LagMlHPBi8UJ5G454gcIo5Asy1p9bW2gVbSCfu/ra22ZlhPKWuMChYhC6HQ49P7vILjmOvILu2Qr"
+    b"KzqKk//y1AvnhzccXLkyBbjmo0/wxM9czw2bKh+V7peSTviu8V55Qgyn/PCxLltJyKdfspzOPY5d"
+    b"5RNGZUGUZsRJhpRq6ZTRZV1wRM0Dj8ejJWjbzpkGTZPFrKHGNROvSsEfn094YhhyWyfiunSKKS0y"
+    b"Eh6qdRabV00xq8XMafEKnfUUN+EcY0JKYRHWN23ODpf06dPsOPLmszGYYjYZ3AdWdW4Z2ZAn6w6P"
+    b"7yTsVT66L81igEVt/Ukgxrl5sYfWBhHSbwil1HLcJ9r9iR5jNtaSFwV5WWKak1GIIuITJzjwnd9J"
+    b"fMcdXNgZEMQRndX+58Mo/PfXH1rjimMAgDQQbE8dI6O+sBXzTzu96J+Oh/WK2B3zvtWMW/sJnzyt"
+    b"+NK5mr3KUVtNORlSlQVJ1iGKEj+qbT9U2WhzlmWUVdmaMCoaNHcBLlsrFuRbB7oZK1fZgN2yy0ud"
+    b"mNU9x8qKRcgGBy9rpGrQQbuPNtYKMASSUPp83Tt36ytwUiBmSiAaFyKFT18rjYw806e2gkd2Iz45"
+    b"Tjhb+7y+bkx+baB2jeDt4qCMGdLnZq7SOZIkJomTlvBbDGAEQigsjqIsmRYF2jkf6AYh4dYWq299"
+    b"K723vZ260+PCBS/83tbmc3Ga/pNc16f7IqSq8ssqwGW5Iv+/u3b479+6SUc5J4R4MFRyWyr5ulq7"
+    b"fjGt6aG5fSPg+vWYwgqGpfU71hrKsqTWGqUkUqqLhjTTEEmFEM2ZOBf3vSxYYGJ+5pB1okVUFgx1"
+    b"wPN7iigQHOr7U3JtbfzRqUIiZn0FM+audXPyZ9np8AePag5uRHz77SmBsP7sgFYZXLRcl6k0zmmC"
+    b"SDI0Af/1kZDffyLgfKkojPAflibY88LXzs2Fj1s0fM1S6SDw9O4gUAtyr5zl9T6qL3XNaDJlWlUY"
+    b"pSCMUKtrrL3lrRz54AcJXvs6RqWmnBZk/R4rBzYfTtL0769Hvd83tsYBv3Fo88oVAODHb15lI5UA"
+    b"JlPca5S8L4zUQSXl0bqyYT2tOBhY7jgQc6gbMawsk2bYk6k1ZVlirUMphVKyFcT4pQ2CwANIdb1P"
+    b"PRadpW3+5ezsHzc/cwDGJTx5TjEqBEf6lizwM/7k7Ezg2YcUyE6E7mecJeZLz1vuedov0KGDMb31"
+    b"mCSTKDxAP2eSNzdmdQ2B4NlRyG/dF/H5pxXDUlAaP8qutP5Dz4Q/U1gn97XMLNim3U6XNF3UGYT0"
+    b"ZxkLoaitYTzNmRSFP/MnCBFZh96rX8ORH/0g/Xe+i4mKGA8nhHHMysGN07311X8TJ/E/+KnNtc99"
+    b"aTDACcG/3Vp7ORG/DETUuqZ/70aME3RDy24VHogk36Vr9zN5bt9Q5FaBIO6kjIKUz523fPpUyZnc"
+    b"UDk/OUsEqokPUl9naLXv13XN7u4uRutlO9BqL5t17s5GzDbH/RFKRyStnzkoHa86oPnBWyquXzVI"
+    b"5cfFSCnRYciOC3niPNzzbM1DJ2t2x/6sQuMgCASHVwWvOR7w2hOSa1ccK7ZG6bqpsVvyWnPXmYD/"
+    b"9EjIyV1J7cTc5FcNo8e0GE+Olq+fgSOt9C6KYlZXV1ENguTnCEh/SmpRMC3KRvAKEcZkVx1n693v"
+    b"oXPn65k4yXQ8RoYB2Wp/lPW7vxemyb/MkuiL42mpXVmBUvyHI1t/qmy/KgUAOP23bmFqYCOCwDpk"
+    b"HB6zhp+oSvfT06m5oSgtSoVE3YxTOuIPT1fcdb5kr3bUzmEQyDBs4oPYH2vWxAeT8ZjhcLQk/Hkk"
+    b"4OYxUVNzcahmvm4g/NCosBnQFCnH8b7ju2+sueOoo3CK56chj55XPHyy5tS2xhjLodRyU09zbVQy"
+    b"LeDpMuLJsWKnVsSx4sSW4rbjipvXDcezCmMtn3xK8odPKbanM6GLpZxeW9eiUIpLwDeLS0rBysoq"
+    b"SZo0bV2+I6koKyZFgbbezxOEhBubbL3lbWy87e1UnR7D0dgfSbvSrdOV3hfiLP1IlET/tSzLSSAl"
+    b"TilcUfJbRw5+VXL9qhVgdo3/3q1YQAmB2Doi3Pnzt2ntfqYs3Y9Op3arrC1hFBGkHR4vJH/wUs7D"
+    b"uxVT65qypyCIE5IsIwhDz4a1ht3dXcpZQDgTfgtSmJeg2vMGm8FKYTM0KpKOSMJK7Lhhw7KTw/kx"
+    b"BM5ytOu4bkVzTa9mQ9aEdY3J/bQOQkWhAs6ZkOfykGcnIWcLTxU72PMW55kdQa5ZSu+09UMhzZw4"
+    b"JZaymmWLtiglp52Mlf7K/NDKSmsmeUGpjYcUgwDV7bH22js48O3vRR44wmg8odSauJcRr/W/EnXS"
+    b"XwyT6N8VRXk2jkLe31vnk6Nd/o8D61ckzytWAICTf/tONkONaXB3GSSR0eYdtRYfznPzHdOpyYwR"
+    b"JGmCTjLu3jN88tSE58YVVXOErBWKKEmJ0xSlAvKyYG9vD3PZ837ap5Qteuj9zCG3GD/bDKESONYi"
+    b"w51bFa9er7mqZ+gogzOauqn968pRjAyywe6jSCJDydgqnpsE3L8bc992zMT4yL1ugTre1y/vei4B"
+    b"3O4fNRMEAWvrawRhRG0MeVFS1DVWSk9nT1N619/EwW9/L9kNNzOZ1hR5gcpi0vXeqbjf+Q2VxL/0"
+    b"1NMPPH71tbcRColxjn/3MoHe11wBZteFv/NtrEaaqVFIB1ZEK9by/VXFz+W5+bbJ1ConFFknYxyk"
+    b"fO58zmfPDDlX1NTWoQFUSJxmxEnCaDJmPBkvyttznt9yjjCfJyhdYwlE4w6a2KCZRbgeW951rOTN"
+    b"R0oOdGuwFq0ttpkroCtLMTBNGddPJo0TiVWKFyYhn3kh5gtnPHNHN37e5/V+DI2Zp3UXC/+ioFYK"
+    b"pBD0+n3iNCUvK/KywoimRT2MSI8c48A7383K615PYSST4QgRBKRrvWGy2v29MIv/ZXdl5Yt7w4Hx"
+    b"T+74rSN/NsF/TRRgdm3/3TdRWksmFcqBFuFV1oi/XJTur05yd31RWGQQkXW6nDaKT50ZcteFAQNt"
+    b"fK4MqCgmiCLG0wl1XbcWdB/3uT09sylXLs4fEHOX4GMDyALH1auGN1+tueOqmrWkxhU1uvQj4co9"
+    b"TaAEUaYQWcDpPOSLL0R8+aWAU2NBuUTbEg2XoRG+W56XemmWdtOEKiRRHJNkKUWlqf2oEEQYEW9s"
+    b"cuDb3szGW96BznoM9vwg7nS1W6ervc8FWfKRKI3+r6IsJyoMvAuuDb9+4qvz8193BZhdF/72W7E4"
+    b"AgKmUorMBq/RVv5sUdoPjCZ2qywhjhKCrMuTheETZ7Z5dDAmt9abU9EEVM0gaotdRhLbXclNgDCj"
+    b"kvsZRLPg0M8jjqSbu4UkgGOrlm+71nLHcc1mUMC4pNqrsWnEqTrmT54PuPdFxfmpnKN4s8pd7Tww"
+    b"ZZxrBXqLKF+0FaDVtTuL7oWQyDAEpbBKQRgSdPts3PZaDr/9PagDR9kbjimrkriXka31H0p62S+q"
+    b"OP6topieU2HI7ce3eOilC/zasT89un9FFADg0b/xFg4mEdo5lAyRKoisU++oa/nzk6l933Css1oL"
+    b"0qyLS7vcP5zw6TPneH4yoWoCKu0s1rnmA1yjCMvtaG23sJimMTuBw4+k9XGBtwheMeLAcbAPt19l"
+    b"ePVGznSo+dLpiAdPS3ZzOT/AWTvRgnFFg+jNKphycScXk6NbDJ0GkFIKEah5ZC+TlP51N3LkHe8l"
+    b"u+4WxnnNZDwhSCKy9f6L6Ur3N8Is/qUnH3/yyauvuxbjDBLBr1/759/xX3cFmF0v/tx7ObSasTcp"
+    b"EQSoKFmpa/EDRel+bjixrx/nViEiOlmXaRDwhe0dvnD2HOfLskHQGqvgbLPwbVD50qNTRMN/lC2O"
+    b"38IiMI8TFMLP9Y0c06JmXLp5V46ZjyES8+9tg+W7WbAnxGXM/YycIRet5yrwPj5o/PzhYxx+y7ez"
+    b"9po3ULiA8cgPCExWe4N0pfufw07yL3sb63cNdy6Y2fylX77ma7fjv2EKMLvO/t3vo6IkJcPWEhnF"
+    b"xystf2Ja8NODib1uWlgC5XvezxjHp8+e4f7tc4x07ZUAi3EWO7MKs0aIJSZ6K/ES7YOpZsMXxVLa"
+    b"OBvI6JyjqKqltjXLoj/Pzs5OZnae7yW2+xzn8ZxvIRryv/S73h9lHxCvbnDwzrdw4A3vxCR9BoMR"
+    b"xjnSlU6VrPY+G3bTj0Sd9A+KfDpVYYB1DoXjl677+gn/G6IAc0X4Oz+McxYhIoK1TJQ73F7W8mcn"
+    b"ufvAcKo3ixqSKCPKujydT/n0mZM8MbpAabUPuvYpwmJSyeyatU214oJ54++CUyiYTeX21PKyqhY9"
+    b"+csn5Xpz71qNoyzzMRepqZzvfOEZoYgghCAg6PQ4cMvruOqt70NtHmVvMKKsSqJO5rK1/kNJP/vf"
+    b"VSf+9+PJ5EKYJTz76INc+6rb+aUbNr4hcvmGKQDAVz70Q6zHfSwGTERtg9i5+J21UR8eF+a9g0mV"
+    b"aQNZ2sXFGQ8ML/CFc8/y0nRA7QzaWYxrjpZxtgkS3bJg5qrQiE3MxNecWEZzVl/T6FnV9ZyZ5OYV"
+    b"u9Ysn7Z9WRJ6M1qmJXihFEJ5wcs4Ye34jVz9xvfQu+42BnnFeDJBJRGd1f4LSb/z62En/jfPvfjM"
+    b"00dOXA1xgNOGX7z5z5fWfVMrwOx67EM/yYa4ijEXEMQIla1qq74/L93fHE6rO4d5pRyKLOuTB4q7"
+    b"t1/krgvPsl2O0dgmLmisQfMfF9uC+TeLmf2Lhmvf2OGo6rrBFVqzedx+oc++blHim8heCNXs+oWf"
+    b"720d45o73sXWLa9nQsDeeAKBorva20tXuv8p7CQf7a9t3L09PG9EFOCM5V/e/o0V/KUe7xt+PfGz"
+    b"f5eintBJ1sAGOJkcr2v1E9PK/vRgWlw3KSsCFZFlK2zbmj8+/xQP7T7P2ORzl+AtQmMNLjG0YtHM"
+    b"vI+xLGYNLPV8lEu78ZmlghRL3HvZEryQTXQvQ9KVDa561Zs4/tp3YrMVdkcjaudIV3pld6X/R1En"
+    b"+0jcTf9wWIxzEQV+1oHO+eibj71iMnhFFWB2PfGhf4gvFyWY4CpBNbi9qvnQpKw+MMjzjbw2JFGH"
+    b"NOtzshjw+XNf4anxSQpbNdbAzC3BIltYPnhpPgPgEhZgueOjBT/NjULTEiMW5VopFaLp/AiSHoev"
+    b"u51r73gP8cYxBpOcXNfEndR1VvsPZL3ex+JO8tuDfLwdpDHTh3fJXrvOP3/DleH2X4/rm0IBAL78"
+    b"V/8h/WAV7TSSGEcvNtq+q6rNh0dl+d5hmafaSrJkDREmPDo+yRcv3M+p/AwavbAG2EV8sL+hUeyX"
+    b"taOe9TPsV4I5I0c0pn6mAEGz8wNUmLBx+Hque+17WLvqFkalZlwUBElMd7X/fNbv/XrUSX75+XOn"
+    b"nzl8+CAujkBr/tnbX3nBt5bkm+u6+6f/vxyQV7HnLiCsxLps1Rh+oDTm54ZV+fpRUUtLQDdZowoE"
+    b"9+09zD0797Nb7/o2KmewmIUyNIEi+0y6n/bhqKt6kU0sR5EevWsEL2XQsHQChArprx3lutveyeHr"
+    b"v43CKQaTMSJQZP3+bnel9/Gkm3302JGte5+9cN7KKMBay//8nlfGz7/c9U2nALPr7p/619SiJLFd"
+    b"EBprV48bJ35yWpufHuT5teOqJlAp3WyVHTvkrp27eHTwFSZm3MQHeq4M7pLxwUIB5rx54eb0NTEX"
+    b"vN/tUnhzn2YbnLj+TZy4+e24eIW9qQ9Ms2637PS7n0o72Uc63e4nR/W0CNLITzsX8I+/68ArvaSX"
+    b"vL5pFWB23fXjv4lzFqlitDoihB3fXmn3oUlVfWBY5BuFNsRhhyTp8GL1El/e/gLPTZ6idIWPD/CK"
+    b"4GbWoJ0tWEddV/OBF7NATwrpfb4Mmp0fEEVdjhy7netveQ/JylH2phNyXZN0Mttd6d+fdNKPxmn6"
+    b"u9N6vBNlCedPbXP4xEH+++//+gI5f97rm14BAP7rj/0am+EW2tVIYmqXxVjeVWn78+O6eM+wyNPa"
+    b"WdK4j4wUT04f5Z6dP+Zs/iKaGoPBtlwCTW3BOktdV/PRbr6Hzh86IYRCiIAgSNjavJEbb3oP6wdu"
+    b"YVRrxtWUMIro9fvPZd3er4RZ8qun9156bn3zACKJcLXmf/zxw6/0sn1V17eEAsyuP/iR3+N49zrO"
+    b"5adRBBjiNWfdDxbGfGhQ5ncOq1w6KehkK1Sy5uG9u3ho94sM6u0mR5gpgmla0xoFmKd5EimCRgEC"
+    b"VnrHuPHad3H02BsoCRkWUwgE3V53p9vr/U7aST9209GD9z9w9rR1ocRZy//w00de6WW6outbSgFm"
+    b"1yd/9LMUtqAje8SE5EKe0Jafmtb1XxnWk2vGtkCqmE66wkBv88DO53h6+ABTM8Ki8cCyxTrTuICW"
+    b"zxcBWbzBtcfezPUn3oEIVxjkU7RwJFmn6PS6n8w66Uc63d6nhvWwVFGItRYn4R/8zLfGrm9f35IK"
+    b"MLs+8aNfxDiNEil7LpJdIV+rnf3QxJQ/tFeNN3JriMMeaZJyOn+K+7Y/wanJU2hX4bAYW1Prao7l"
+    b"hyrj2OarueXq76DbO86wyClMRZykNuv070my7GNplnx8aEa7cZpQjCqy1Yj/9sOHXuml+DNf39IK"
+    b"APBbH/gkK/Ig2lUEIsLIMEbKby+d+fCwLt4zLPO0do407qACy7Pj+3h09wtsF6eoTEFtKgIVc6B/"
+    b"LTcf+3a21m9lWlsm9ZQgjMk6vWeyrPMrcZz+6pnyzMn13gZhFqBLw3/7333rCn52XVYBfvfffgTw"
+    b"R5IFkZ9IYfViCMTsyLjv/cDPvtLPAMB/+JF7uCG6kRfqFwhURKWCNWPFD5Za/9ygnN4xrCfSSUkn"
+    b"6aCZciZ/iqE5hxGOfnqY9f51GBkyrnI/xjXpbmed3m8nafKxW49tPXD/mbNOhj6f/3v/r2/OlO7P"
+    b"cv2pCiCVJIxCjr1qixcePttU1wTGGKQI5/N1jPZ1+B/4sb/O7/3OryyNjsValJLzoottDqVuzx3+"
+    b"nh/5qa/JA/32Bx+j0BM60RoRCVPrTmjjfjI35V8Z6PG1E5NjpSQOY1QUYBWUtmaqc5x0pEk376T9"
+    b"P4yT9COdbOWPBma3VFGAsxaJ5G/9k2/utO5Kr8sqwMd/8yM4HEopEcWRP0TMWKT0BXJrcUqGGOcp"
+    b"GtO9kigNCKJmPq9Qc2XBOaRXACEQzSg264QT7TL+/JAKaz1qp7Wdz7n9ob98ZQry7z/4LBaNJGWn"
+    b"rsRKkL22duZnJqb4/qnND+W2FjUaK0EqRRRGVRIn9yRJ9rE07vznPTvYi+IMXRQEWcrP/7NvTH3+"
+    b"G31dtjs4CNRMAfBCM8I5izUgpXJSCLQ1s2Zeumupm7kF/BmCAimbAw1nlK2GZQNIKYWzzRC8lxth"
+    b"8We8fuQ3r+Gjf/F+VoMemTQOx30o+d90guy3E5f+xdq5bzPYTSuwBJyWgfqvURj/xpny7HMqCOnF"
+    b"W5gq5+f/xStXqftGXP9/aCZ3IjpogisAAAAASUVORK5CYII="
+)
+
+
+def load_embedded_icon(b64_data=ICON_B64):
+    """Decode the embedded base64 PNG into a GdkPixbuf."""
+    try:
+        raw = base64.b64decode(b64_data)
+        loader = GdkPixbuf.PixbufLoader.new_with_type("png")
+        loader.write(raw)
+        loader.close()
+        return loader.get_pixbuf()
+    except Exception:
+        return None
+
+
 CACHE_MAX_AGE_DAYS = 30
 IGNORED_INSTALL_DIRS = {"modules", "appman", "am"}
 
 TOOLBAR_ICON_SIZE = Gtk.IconSize.register("agouti-toolbar-24", 24, 24)
 APP_WINDOW_ICON_CANDIDATES = (
+    "agouti-manager",
     "appimagekit-app-outlet",
     "application-x-appimage",
     "appimage",
@@ -70,6 +536,7 @@ APP_WINDOW_ICON_CANDIDATES = (
     "system-run",
 )
 INSTALLED_TOGGLE_ICON_CANDIDATES = (
+    "system-os-install",
     "install",
     "AppImage",
     "appimagekit-AppImage",
@@ -78,6 +545,7 @@ INSTALLED_TOGGLE_ICON_CANDIDATES = (
     "emblem-default",
 )
 UPGRADE_BUTTON_ICON_CANDIDATES = (
+    "distro-upgrade",
     "system-upgrade",
     "software-update-available",
     "system-software-update",
@@ -102,6 +570,19 @@ ABOUT_ICON_CANDIDATES = (
     "info",
     "gtk-about",
 )
+
+CLI_BASIC_CATEGORIES = [
+    "Internet",
+    "Audio",
+    "Video",
+    "Graphics",
+    "Office",
+    "Games",
+    "Development",
+    "System",
+    "Utilities",
+    "Uncategorized",
+]
 
 BORDERLESS_CSS = """
 button, togglebutton {
@@ -132,6 +613,7 @@ PROMPT_CUE_RE = re.compile(
     r"(\[[yYnN/]+\]|\([yYnN/]+\)|\b(enter|select|choose|password|sudo|type\s+\d+|press|remove|delete|confirm)\b|[?:]\s*$)",
     re.I,
 )
+VERSION_RE = re.compile(r'APP_VERSION\s*=\s*["\x27]([^"\x27]+)["\x27]')
 
 
 def non_interactive_env():
@@ -155,8 +637,51 @@ def decode_cli_bytes(raw_bytes):
 def resolve_icon_name(candidates):
     theme = Gtk.IconTheme.get_default()
     for name in candidates:
+        info = theme.lookup_icon(name, 24, Gtk.IconLookupFlags.FORCE_REGULAR)
+        if info is not None:
+            return name
+    for name in candidates:
         if theme.has_icon(name):
             return name
+    return None
+
+
+def _parse_version_tuple(ver_str):
+    parts = []
+    for tok in re.findall(r"\d+", str(ver_str or "")):
+        parts.append(int(tok))
+    return tuple(parts)
+
+
+def _normalize_raw_script_url(url):
+    u = (url or "").strip()
+    if not u:
+        return GITHUB_SCRIPT_RAW_URL
+    m = re.match(r"^https://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$", u)
+    if m:
+        owner, repo, branch, path = m.groups()
+        return f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{path}"
+    return u
+
+
+def check_remote_script_update(current_version=APP_VERSION, raw_url=GITHUB_SCRIPT_RAW_URL):
+    target_url = _normalize_raw_script_url(raw_url)
+    req = urllib.request.Request(
+        target_url,
+        headers={
+            "User-Agent": f"Agouti-Package-Manager/{current_version} (+{APP_WEBSITE})",
+            "Cache-Control": "no-cache",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        raw_bytes = resp.read()
+    text = decode_cli_bytes(raw_bytes)
+    match = VERSION_RE.search(text)
+    if not match:
+        return None
+    remote_ver = match.group(1).strip()
+    if _parse_version_tuple(remote_ver) > _parse_version_tuple(current_version):
+        return remote_ver, raw_bytes
     return None
 
 
@@ -290,6 +815,25 @@ def _is_valid_pkg_name(token):
     return bool(PKG_NAME_RE.match(low))
 
 
+def classify_cli_package_category(name, desc):
+    hay = f"{name or ''} {desc or ''}".lower()
+    rules = (
+        ("Internet", ("browser", "firefox", "chrome", "chromium", "brave", "zen", "tor", "curl", "wget", "ftp", "ssh", "vpn", "mail", "email", "thunderbird", "rss", "download", "torrent", "network", "web")),
+        ("Audio", ("audio", "music", "mp3", "flac", "podcast", "sound", "synth", "player", "spotify", "audacity", "radio")),
+        ("Video", ("video", "movie", "media", "vlc", "mpv", "obs", "ffmpeg", "stream", "yt-dlp", "youtube", "subtitle", "codec")),
+        ("Graphics", ("image", "photo", "paint", "draw", "gimp", "inkscape", "krita", "blender", "svg", "icon", "color", "camera", "viewer", "screenshot")),
+        ("Office", ("office", "document", "pdf", "writer", "calc", "sheet", "spreadsheet", "note", "markdown", "latex", "ebook", "reader", "calendar")),
+        ("Games", ("game", "emulator", "steam", "retro", "play", "rpg", "puzzle", "minecraft", "wine", "lutris", "dosbox")),
+        ("Development", ("code", "editor", "ide", "git", "github", "python", "rust", "node", "compiler", "debugger", "docker", "api", "json", "sql", "terminal", "vim", "neovim")),
+        ("System", ("kernel", "driver", "systemd", "monitor", "disk", "partition", "gparted", "clonezilla", "backup", "vm", "virtualbox", "qemu", "container", "boot", "iso")),
+        ("Utilities", ("archive", "zip", "7z", "tar", "clipboard", "search", "calculator", "password", "encrypt", "veracrypt", "file manager", "tool", "utility")),
+    )
+    for cat, keywords in rules:
+        if any(kw in hay for kw in keywords):
+            return cat
+    return "Uncategorized"
+
+
 def parse_cli_list_line(raw_line, apps, last_name):
     clean = ANSI_RE.sub("", raw_line)
     stripped = clean.strip()
@@ -311,6 +855,8 @@ def parse_cli_list_line(raw_line, apps, last_name):
             extra = stripped
             if extra and extra not in apps[last_name]["desc"]:
                 apps[last_name]["desc"] = f"{apps[last_name]['desc']} {extra}".strip()
+                apps[last_name]["cat"] = classify_cli_package_category(last_name, apps[last_name]["desc"])
+                apps[last_name]["cats"] = [apps[last_name]["cat"]]
         return last_name
 
     body = stripped.lstrip("◆").strip()
@@ -330,12 +876,14 @@ def parse_cli_list_line(raw_line, apps, last_name):
         return None
 
     desc = raw_desc.strip() or f"Portable AppImage package '{name}'."
+    cat = classify_cli_package_category(name, desc)
     apps[name] = {
         "name": name,
         "ver": "",
-        "cat": "Uncategorized",
+        "cat": cat,
+        "cats": [cat],
         "desc": desc,
-        "icon_url": None,
+        "icon_url": f"{BASE_WEB_URL}/icons/{name}.webp",
         "shot_url": None,
     }
     return name
@@ -353,9 +901,9 @@ def _emoji_for_category(cat_name):
         (("appimage", "portable", "metapackage"), "📦"),
         (("audio",), "🎵"),
         (("comic", "graphic"), "🎨"),
-        (("command line",), "🖥️"),
+        (("command line", "development"), "🖥️"),
         (("communication",), "💬"),
-        (("disk", "file manager", "system monitor"), "💽"),
+        (("disk", "file manager", "system monitor", "system"), "💽"),
         (("education",), "🎓"),
         (("emulator", "game", "steam"), "🎮"),
         (("finance", "wallet"), "💰"),
@@ -364,6 +912,7 @@ def _emoji_for_category(cat_name):
         (("office",), "🗂️"),
         (("password",), "🔐"),
         (("video",), "🎬"),
+        (("utilities",), "🧰"),
     )
     for keywords, emoji in mapping:
         if any(kw in c for kw in keywords):
@@ -383,9 +932,9 @@ def _icon_candidates_for_category(cat_name):
         (("appimage", "portable", "metapackage"), ["package-x-generic", "applications-other", "folder"]),
         (("audio",), ["applications-multimedia", "audio-x-generic", "folder"]),
         (("comic", "graphic"), ["applications-graphics", "image-x-generic", "folder"]),
-        (("command line",), ["utilities-terminal", "terminal", "folder"]),
+        (("command line", "development"), ["utilities-terminal", "terminal", "folder"]),
         (("communication",), ["mail-message-new", "internet-mail", "user-available", "folder"]),
-        (("disk", "file manager", "system monitor"), ["drive-harddisk", "system-file-manager", "utilities-system-monitor", "folder"]),
+        (("disk", "file manager", "system monitor", "system"), ["drive-harddisk", "system-file-manager", "utilities-system-monitor", "folder"]),
         (("education",), ["applications-education", "accessories-dictionary", "folder"]),
         (("emulator", "game", "steam"), ["applications-games", "input-gaming", "folder"]),
         (("finance", "wallet"), ["accessories-calculator", "applications-office", "folder"]),
@@ -394,6 +943,7 @@ def _icon_candidates_for_category(cat_name):
         (("office",), ["applications-office", "x-office-document", "folder"]),
         (("password",), ["dialog-password", "security-high", "preferences-system-privacy", "folder"]),
         (("video",), ["video-x-generic", "applications-multimedia", "folder"]),
+        (("utilities",), ["applications-utilities", "preferences-system", "folder"]),
     )
     for keywords, candidates in mapping:
         if any(kw in c for kw in keywords):
@@ -401,9 +951,9 @@ def _icon_candidates_for_category(cat_name):
     return ["folder", "inode-directory"]
 
 
-def format_category_label(cat_name, show_emojis=True):
+def format_category_label(cat_name, show_icons=True):
     clean_name = (cat_name or "Uncategorized").strip() or "Uncategorized"
-    if not show_emojis:
+    if not show_icons:
         return clean_name
     emoji = _emoji_for_category(clean_name)
     return f"{emoji}  {clean_name}"
@@ -478,7 +1028,6 @@ def _clean_catalog_text(value):
 
 
 def _record_category_membership(key, cat_label, slug_to_cat, web_apps, cat_members=None, desc=None):
-    """Records `cat_label` for `key` while preserving all categories an app belongs to."""
     if cat_members is not None:
         bucket = cat_members.setdefault(key, [])
         if cat_label not in bucket:
@@ -507,7 +1056,6 @@ def _record_category_membership(key, cat_label, slug_to_cat, web_apps, cat_membe
 
 
 def _parse_json_items_into_catalog(payload, cat_label, slug_to_cat, web_apps, cat_members=None):
-    """Handle JSON payloads formatted as {slug: {description...}}, [{name/slug, description...}], or wrapper dicts."""
     if isinstance(payload, dict):
         for wrapper in ("apps", "packages", "items", "data", "programs"):
             if wrapper in payload and isinstance(payload[wrapper], (dict, list)):
@@ -543,11 +1091,6 @@ def _parse_json_items_into_catalog(payload, cat_label, slug_to_cat, web_apps, ca
 
 
 def _parse_html_apps_into_catalog(cat_html, cat_label, slug_to_cat, web_apps, cat_members=None):
-    """
-    Extract app slugs and optional descriptions from category HTML pages.
-    # FIXME: If category pages on portable-linux-apps.github.io use a specific card/table/grid
-    # markup for certain categories (e.g., internet, metapackages, office, password), refine here.
-    """
     seen_in_page = set()
     count = 0
 
@@ -599,7 +1142,6 @@ def _parse_html_apps_into_catalog(cat_html, cat_label, slug_to_cat, web_apps, ca
 
 
 def _collect_category_links_from_html(html_text, page_url, skip_slugs, seen_urls, seen_slugs, cat_entries):
-    """Collects category page/JSON links from an HTML page."""
     link_re = re.compile(r'<a\b[^>]*href=["\x27]([^"\x27#?]+)["\x27][^>]*>(.*?)</a>', re.I | re.S)
     for href, title_txt in link_re.findall(html_text):
         raw_href = html.unescape(href.strip())
@@ -662,8 +1204,6 @@ def discover_site_categories_and_apps(status_cb=None, log_cb=None):
             status_cb(f"Scanning category {idx}/{total_cats}: {cat_label}...")
 
         loaded_count = 0
-        # TODO: Confirm whether category JSON feeds use `/categories/<slug>.json` or
-        # `/en/categories/<slug>.json` on the live site; HTML pages are parsed as fallback/supplement.
         for json_url in (
             f"{BASE_WEB_URL}/categories/{slug}.json",
             f"{BASE_WEB_URL}/en/categories/{slug}.json",
@@ -872,16 +1412,36 @@ class AgoutiGtkWindow(Gtk.Window):
         os.makedirs(SHOTS_CACHE_DIR, exist_ok=True)
         prune_old_cache_files(CACHE_MAX_AGE_DAYS)
 
-        app_icon = resolve_icon_name(APP_WINDOW_ICON_CANDIDATES)
-        if app_icon:
-            Gtk.Window.set_default_icon_name(app_icon)
-            self.set_icon_name(app_icon)
+        icon_theme = Gtk.IconTheme.get_default()
+        if icon_theme:
+            icon_theme.append_search_path(os.path.expanduser("~/.local/share/icons"))
 
-        default_cli = "appman" if shutil.which("appman") else ("am" if shutil.which("am") else "appman")
+        self._embedded_icon_pixbuf = load_embedded_icon(ICON_B64)
+        if self._embedded_icon_pixbuf:
+            self.set_icon(self._embedded_icon_pixbuf)
+            Gtk.Window.set_default_icon_list([self._embedded_icon_pixbuf])
+        else:
+            app_icon = resolve_icon_name(APP_WINDOW_ICON_CANDIDATES)
+            if app_icon:
+                Gtk.Window.set_default_icon_name(app_icon)
+                self.set_icon_name(app_icon)
+
+        has_appman = bool(shutil.which("appman"))
+        has_am = bool(shutil.which("am"))
+        self._first_run_missing_engine = (not has_appman and not has_am)
+        if has_appman or self._first_run_missing_engine:
+            default_cli = "appman"
+        else:
+            default_cli = "am"
+
         self.cli_cmd = default_cli
-        self.show_category_emojis = True
-        self.catalog_source = "web_first"
-        self.site_category_order = []
+        self.show_category_icons = True
+        self.catalog_source = "web_only"
+
+        self.web_apps = []
+        self.web_category_order = []
+        self.cli_apps = []
+        self.cli_category_order = []
 
         self.apps_dir = detect_apps_directory(self.cli_cmd)
         self.apps = []
@@ -892,6 +1452,9 @@ class AgoutiGtkWindow(Gtk.Window):
         self._updating_list = False
         self._initial_split_set = False
         self._pulse_source_id = None
+
+        self._pending_script_version = None
+        self._pending_script_bytes = None
 
         self._active_proc = None
         self._active_pty_master_fd = None
@@ -1055,6 +1618,19 @@ class AgoutiGtkWindow(Gtk.Window):
         self.btn_settings.connect("clicked", self._on_open_settings)
         top.pack_end(self.btn_settings, False, False, 0)
 
+        self.btn_self_update = Gtk.Button()
+        self.btn_self_update.set_relief(Gtk.ReliefStyle.NONE)
+        if self._embedded_icon_pixbuf:
+            upd_pb = self._embedded_icon_pixbuf.scale_simple(24, 24, GdkPixbuf.InterpType.BILINEAR)
+            self.btn_self_update.set_image(Gtk.Image.new_from_pixbuf(upd_pb))
+        else:
+            self.btn_self_update.set_image(Gtk.Image.new_from_icon_name("system-software-update", TOOLBAR_ICON_SIZE))
+        self.btn_self_update.set_always_show_image(True)
+        self.btn_self_update.set_no_show_all(True)
+        self.btn_self_update.hide()
+        self.btn_self_update.connect("clicked", self._on_self_update_clicked)
+        top.pack_end(self.btn_self_update, False, False, 0)
+
         self.left_paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
         root.pack_start(self.left_paned, True, True, 0)
 
@@ -1188,6 +1764,50 @@ class AgoutiGtkWindow(Gtk.Window):
 
         self._apply_busy_css()
 
+    def _on_self_update_clicked(self, _btn):
+        if self.busy or not self._pending_script_bytes:
+            return
+        script_path = os.path.realpath(__file__)
+        remote_ver = self._pending_script_version or "latest"
+        self._set_busy(True)
+        self._start_progress_pulse()
+        self.lbl_status.set_text(f"Updating Agouti Package Manager to v{remote_ver}...")
+        self._log(f"[update] Writing v{remote_ver} to {script_path}...")
+
+        tmp_path = None
+        bak_path = f"{script_path}.bak"
+        try:
+            parent_dir = os.path.dirname(script_path)
+            with tempfile.NamedTemporaryFile(
+                prefix=".agm_update_", suffix=".py", dir=parent_dir, delete=False
+            ) as tmp:
+                tmp_path = tmp.name
+                tmp.write(self._pending_script_bytes)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            os.chmod(tmp_path, 0o755)
+            try:
+                shutil.copy2(script_path, bak_path)
+            except OSError:
+                pass
+            os.replace(tmp_path, script_path)
+            tmp_path = None
+        except Exception as exc:
+            if tmp_path and os.path.isfile(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+            self._set_busy(False)
+            self._stop_progress_pulse(0.0)
+            self._log(f"[update error: {exc}]")
+            self.lbl_status.set_text(f"Self-update failed: {exc}")
+            return
+
+        _terminate_proc_group(self._active_proc)
+        self._close_active_pty()
+        os.execv(sys.executable, [sys.executable, script_path] + sys.argv[1:])
+
     def _send_input_to_active_proc(self, reply):
         payload = (reply + "\n").encode("utf-8")
         master_fd = self._active_pty_master_fd
@@ -1256,25 +1876,60 @@ class AgoutiGtkWindow(Gtk.Window):
         area.set_border_width(16)
         area.set_spacing(10)
 
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        if self._embedded_icon_pixbuf:
+            w, h = self._embedded_icon_pixbuf.get_width(), self._embedded_icon_pixbuf.get_height()
+            scale = min(64 / max(1, w), 64 / max(1, h), 1.0)
+            logo_pb = self._embedded_icon_pixbuf.scale_simple(
+                max(1, int(w * scale)), max(1, int(h * scale)), GdkPixbuf.InterpType.BILINEAR
+            )
+            header.pack_start(Gtk.Image.new_from_pixbuf(logo_pb), False, False, 0)
+
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        title_box.set_valign(Gtk.Align.CENTER)
         title_lbl = Gtk.Label(xalign=0)
         title_lbl.set_markup(
-            f"<big><b>{html.escape(APP_FULL_NAME)}</b></big>  "
+            f"<big><b>{html.escape(APP_SHORT_NAME)}</b></big>  "
             f"<span alpha='70%'>v{html.escape(APP_VERSION)}</span>"
         )
-        area.pack_start(title_lbl, False, False, 0)
-
-        desc_lbl = Gtk.Label(
-            label=(
-                "A lightweight GTK 3 package manager GUI frontend acting as a wrapper around the "
-                "appman / am engine for managing portable AppImage applications.\n\n"
-                "Named after the agouti—a small, nimble relative of the capybara that gets along "
-                "easily with other animals—built for fast, friendly everyday use."
-            ),
+        subtitle_lbl = Gtk.Label(
+            label="Lightweight Synaptic-style AppImage package manager for AM & AppMan",
             xalign=0,
         )
+        subtitle_lbl.set_opacity(0.75)
+        title_box.pack_start(title_lbl, False, False, 0)
+        title_box.pack_start(subtitle_lbl, False, False, 0)
+        header.pack_start(title_box, True, True, 0)
+        area.pack_start(header, False, False, 0)
+
+        desc_lbl = Gtk.Label(xalign=0)
+        desc_lbl.set_use_markup(True)
         desc_lbl.set_line_wrap(True)
-        desc_lbl.set_max_width_chars(56)
+        desc_lbl.set_max_width_chars(58)
+        desc_lbl.set_markup(
+            "Named after the agouti—the small, nimble cousin of the capybara known for moving "
+            "fast, traveling light, and caching seeds across the forest floor—Agouti Package "
+            "Manager keeps your AppImages organized without getting in your way.\n\n"
+            f'Originally built for <a href="{html.escape(APP_WEBSITE)}">Agouti Linux</a> as a '
+            "simpler, snappier, single-file alternative to heavier AM GUIs."
+        )
         area.pack_start(desc_lbl, False, False, 0)
+
+        area.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 2)
+
+        ack_lbl = Gtk.Label(xalign=0)
+        ack_lbl.set_use_markup(True)
+        ack_lbl.set_line_wrap(True)
+        ack_lbl.set_max_width_chars(58)
+        ack_lbl.set_markup(
+            '<b>Acknowledgements</b>\n'
+            'Big thanks to <a href="https://github.com/ivan-hc">Ivan (ivan-hc)</a>, creator of '
+            '<a href="https://github.com/ivan-hc/AM">AM</a> and '
+            '<a href="https://github.com/ivan-hc/AppMan">AppMan</a>, and to the '
+            '<a href="https://portable-linux-apps.github.io">Portable Linux Apps</a> community '
+            'for maintaining the AppImage database and ecosystem.'
+        )
+        area.pack_start(ack_lbl, False, False, 0)
 
         area.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 2)
 
@@ -1282,8 +1937,9 @@ class AgoutiGtkWindow(Gtk.Window):
         links_lbl.set_use_markup(True)
         links_lbl.set_markup(
             f'Project page: <a href="{html.escape(APP_WEBSITE)}">{html.escape(APP_WEBSITE)}</a>\n'
-            f'© 2026 {html.escape(APP_AUTHOR)}\n'
-            f'© 2026 PrimeNetwerx (<a href="{html.escape(PRIMENETWERX_URL)}">primenetwerx.com</a>)'
+            f'© 2026 <a href="{html.escape(ADRIAN_BIO_URL)}">{html.escape(APP_AUTHOR)}</a> / '
+            f'<a href="{html.escape(PRIMENETWERX_URL)}">PrimeNetwerx</a>  •  '
+            f'License: <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL v3.0</a>'
         )
         area.pack_start(links_lbl, False, False, 0)
 
@@ -1346,21 +2002,21 @@ class AgoutiGtkWindow(Gtk.Window):
         src_hdr.set_markup("<b>Catalog Source</b>")
         area.pack_start(src_hdr, False, False, 0)
 
-        rb_cli_first = Gtk.RadioButton.new_with_label(None, "appman / am list + website categories")
-        rb_web_first = Gtk.RadioButton.new_with_label_from_widget(
-            rb_cli_first, "Website first (appman / am list fallback) (Default)"
+        rb_web_only = Gtk.RadioButton.new_with_label(None, "Website catalog only (Default)")
+        rb_cli_only = Gtk.RadioButton.new_with_label_from_widget(
+            rb_web_only, "appman / am list (-l only)"
         )
-        if self.catalog_source == "web_first":
-            rb_web_first.set_active(True)
+        if self.catalog_source == "cli_only":
+            rb_cli_only.set_active(True)
         else:
-            rb_cli_first.set_active(True)
+            rb_web_only.set_active(True)
 
-        area.pack_start(rb_cli_first, False, False, 0)
-        area.pack_start(rb_web_first, False, False, 0)
+        area.pack_start(rb_web_only, False, False, 0)
+        area.pack_start(rb_cli_only, False, False, 0)
 
-        chk_emoji = Gtk.CheckButton(label="Show category emoji icons")
-        chk_emoji.set_active(self.show_category_emojis)
-        area.pack_start(chk_emoji, False, False, 4)
+        chk_icons = Gtk.CheckButton(label="Show category icons")
+        chk_icons.set_active(self.show_category_icons)
+        area.pack_start(chk_icons, False, False, 4)
 
         def _selected_engine_choice():
             return "am" if rb_am.get_active() else "appman"
@@ -1375,33 +2031,33 @@ class AgoutiGtkWindow(Gtk.Window):
         dlg.show_all()
         resp = dlg.run()
         chosen_eng = _selected_engine_choice()
-        chosen_source = "web_first" if rb_web_first.get_active() else "cli_first"
-        chosen_emoji = chk_emoji.get_active()
+        chosen_source = "cli_only" if rb_cli_only.get_active() else "web_only"
+        chosen_icons = chk_icons.get_active()
         dlg.destroy()
 
         if resp == Gtk.ResponseType.OK:
             engine_changed = chosen_eng != self.cli_cmd
             source_changed = chosen_source != self.catalog_source
-            emoji_changed = chosen_emoji != self.show_category_emojis
+            icons_changed = chosen_icons != self.show_category_icons
 
             self.cli_cmd = chosen_eng
             self.catalog_source = chosen_source
-            self.show_category_emojis = chosen_emoji
+            self.show_category_icons = chosen_icons
             self.apps_dir = detect_apps_directory(self.cli_cmd)
 
-            self._rescan_installed_for_current_engine()
-            self._populate_categories()
-            self._refresh_list()
+            self._sync_active_catalog_from_cache(rescan_installed=True)
             self._save_cache()
 
             if source_changed:
-                self._on_refresh(None)
+                self.lbl_status.set_text(
+                    f"Switched to {'appman / am -l' if self.catalog_source == 'cli_only' else 'website'} cache."
+                )
             elif engine_changed:
                 self.lbl_status.set_text(
                     f"Switched engine to {self.cli_cmd} ({self.apps_dir}). Rescanned installed apps."
                 )
-            elif emoji_changed:
-                self.lbl_status.set_text("Updated category emoji display setting.")
+            elif icons_changed:
+                self.lbl_status.set_text("Updated category icon display setting.")
 
     def _reveal_terminal_for_input(self):
         self._set_terminal_open(True)
@@ -1588,15 +2244,16 @@ class AgoutiGtkWindow(Gtk.Window):
         self._waiting_for_input = False
         return rc
 
-    def _install_engine(self, engine_name):
+    def _install_engine(self, engine_name, silent_background=False):
         eng = "am" if engine_name == "am" else "appman"
         target_choice = "1" if eng == "am" else "2"
         self._log(f"$ curl -s {AM_INSTALLER_URL} | bash  [target: {eng}, option {target_choice}]")
 
         def run_installer():
-            self._set_busy(True)
-            self._start_progress_pulse()
-            self.lbl_status.set_text(f"Installing {eng} engine...")
+            if not silent_background:
+                GLib.idle_add(self._set_busy, True)
+                GLib.idle_add(self._start_progress_pulse)
+            GLib.idle_add(self.lbl_status.set_text, f"Installing {eng} engine...")
 
             cmd_str = (
                 f'curl -fsSL "{AM_INSTALLER_URL}" -o /tmp/AM-INSTALLER && '
@@ -1619,9 +2276,10 @@ class AgoutiGtkWindow(Gtk.Window):
                 self._rescan_installed_for_current_engine()
                 self._save_cache()
                 self._refresh_list()
-                self._set_busy(False)
-                self._stop_progress_pulse(1.0)
-                GLib.timeout_add(1500, lambda: self.progress.set_fraction(0.0) or False)
+                if not silent_background:
+                    self._set_busy(False)
+                    self._stop_progress_pulse(1.0)
+                    GLib.timeout_add(1500, lambda: self.progress.set_fraction(0.0) or False)
                 self.lbl_status.set_text(f"Engine setup finished ({self.cli_cmd}).")
 
             GLib.idle_add(done)
@@ -1631,27 +2289,72 @@ class AgoutiGtkWindow(Gtk.Window):
     def _rescan_installed_for_current_engine(self):
         self.apps_dir = detect_apps_directory(self.cli_cmd)
         installed_set = scan_installed_apps(self.apps_dir, self.cli_cmd)
-        existing_names = {a["name"] for a in self.apps}
-        for name in sorted(installed_set):
-            if name not in existing_names and _is_valid_pkg_name(name):
-                self.apps.append({
-                    "name": name,
-                    "ver": "",
-                    "cat": "Uncategorized",
-                    "desc": f"Installed via {self.cli_cmd} in {self.apps_dir}.",
-                    "icon_url": f"{BASE_WEB_URL}/icons/{name}.webp",
-                    "shot_url": None,
-                    "installed": True,
-                    "checked": True,
-                })
-        for a in self.apps:
-            is_inst = a["name"] in installed_set
-            a["installed"] = is_inst
-            a["checked"] = is_inst
+        for bucket in (self.web_apps, self.cli_apps):
+            existing_names = {a["name"] for a in bucket}
+            for name in sorted(installed_set):
+                if name not in existing_names and _is_valid_pkg_name(name):
+                    cat = classify_cli_package_category(name, "") if bucket is self.cli_apps else "Uncategorized"
+                    bucket.append({
+                        "name": name,
+                        "ver": "",
+                        "cat": cat,
+                        "cats": [cat],
+                        "desc": f"Installed via {self.cli_cmd} in {self.apps_dir}.",
+                        "icon_url": f"{BASE_WEB_URL}/icons/{name}.webp",
+                        "shot_url": None,
+                        "installed": True,
+                        "checked": True,
+                    })
+            for a in bucket:
+                is_inst = a["name"] in installed_set
+                a["installed"] = is_inst
+                a["checked"] = is_inst
+        self.apps = self.cli_apps if self.catalog_source == "cli_only" else self.web_apps
 
     def _apply_busy_css(self):
         css = "list, treeview { opacity: 0.55; }" if self.busy else "list, treeview { opacity: 1.0; }"
         self._state_css.load_from_data(css.encode("utf-8"))
+
+    def _serialize_app_list(self, apps_list):
+        return [
+            {
+                "name": a["name"],
+                "ver": a.get("ver", ""),
+                "cat": a.get("cat", "Uncategorized"),
+                "cats": list(a.get("cats") or [a.get("cat", "Uncategorized")]),
+                "desc": a.get("desc", ""),
+                "icon_url": a.get("icon_url"),
+                "shot_url": a.get("shot_url"),
+                "installed": bool(a.get("installed", False)),
+            }
+            for a in apps_list
+        ]
+
+    def _deserialize_app_list(self, raw_list, installed_set, default_cat="Uncategorized"):
+        out = []
+        for item in raw_list or []:
+            name = str(item.get("name") or "").lower()
+            if not _is_valid_pkg_name(name):
+                continue
+            is_inst = name in installed_set
+            cat = _normalize_category_label(item.get("cat") or default_cat)
+            cats = [_normalize_category_label(c) for c in (item.get("cats") or [cat]) if _normalize_category_label(c)]
+            if cat and cat not in cats:
+                cats.insert(0, cat)
+            if not cats:
+                cats = [cat]
+            out.append({
+                "name": name,
+                "ver": item.get("ver", ""),
+                "cat": cat,
+                "cats": cats,
+                "desc": item.get("desc", ""),
+                "icon_url": item.get("icon_url") or f"{BASE_WEB_URL}/icons/{name}.webp",
+                "shot_url": item.get("shot_url"),
+                "installed": is_inst,
+                "checked": is_inst,
+            })
+        return out
 
     def _save_cache(self):
         try:
@@ -1659,107 +2362,109 @@ class AgoutiGtkWindow(Gtk.Window):
                 "updated_at": time.time(),
                 "engine": self.cli_cmd,
                 "catalog_source": self.catalog_source,
-                "show_category_emojis": self.show_category_emojis,
-                "site_category_order": self.site_category_order,
+                "show_category_icons": self.show_category_icons,
+                "web_category_order": self.web_category_order,
+                "cli_category_order": self.cli_category_order,
                 "apps_dir": self.apps_dir,
-                "apps": [
-                    {
-                        "name": a["name"],
-                        "ver": a.get("ver", ""),
-                        "cat": a.get("cat", "Uncategorized"),
-                    "cats": list(a.get("cats") or [a.get("cat", "Uncategorized")]),
-                    "cats": list(a.get("cats") or [a.get("cat", "Uncategorized")]),
-                        "desc": a.get("desc", ""),
-                        "icon_url": a.get("icon_url"),
-                        "shot_url": a.get("shot_url"),
-                        "installed": bool(a.get("installed", False)),
-                    }
-                    for a in self.apps
-                ],
+                "web_apps": self._serialize_app_list(self.web_apps),
+                "cli_apps": self._serialize_app_list(self.cli_apps),
             }
             with open(DATA_FILE, "w", encoding="utf-8") as f:
                 json.dump(payload, f, indent=2)
         except OSError:
             pass
 
+    def _sync_active_catalog_from_cache(self, rescan_installed=False):
+        if rescan_installed:
+            self._rescan_installed_for_current_engine()
+        if self.catalog_source == "cli_only":
+            self.apps = self.cli_apps
+        else:
+            self.apps = self.web_apps
+        self.current_cat = "All"
+        self._populate_categories()
+        self._refresh_list()
+
     def _load_cached_or_initial_data(self):
+        data = {}
         if os.path.isfile(DATA_FILE):
             try:
                 with open(DATA_FILE, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 saved_eng = data.get("engine")
-                if saved_eng in ("appman", "am"):
+                if saved_eng in ("appman", "am") and not self._first_run_missing_engine:
                     self.cli_cmd = saved_eng
-                saved_src = data.get("catalog_source", "web_first")
-                if saved_src in ("cli_first", "web_first"):
+                saved_src = data.get("catalog_source", "web_only")
+                if saved_src in ("cli_only", "web_only"):
                     self.catalog_source = saved_src
-                if isinstance(data.get("show_category_emojis"), bool):
-                    self.show_category_emojis = data["show_category_emojis"]
-                if isinstance(data.get("site_category_order"), list):
-                    self.site_category_order = [str(c) for c in data["site_category_order"]]
+                if isinstance(data.get("show_category_icons"), bool):
+                    self.show_category_icons = data["show_category_icons"]
+                elif isinstance(data.get("show_category_emojis"), bool):
+                    self.show_category_icons = data["show_category_emojis"]
+                if isinstance(data.get("web_category_order"), list):
+                    self.web_category_order = [str(c) for c in data["web_category_order"]]
+                elif isinstance(data.get("site_category_order"), list):
+                    self.web_category_order = [str(c) for c in data["site_category_order"]]
+                if isinstance(data.get("cli_category_order"), list):
+                    self.cli_category_order = [str(c) for c in data["cli_category_order"]]
             except Exception:
-                pass
+                data = {}
 
         self.apps_dir = detect_apps_directory(self.cli_cmd)
         installed_set = scan_installed_apps(self.apps_dir, self.cli_cmd)
 
-        if os.path.isfile(DATA_FILE):
-            try:
-                with open(DATA_FILE, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                cached_apps = data.get("apps", [])
-                if len(cached_apps) > len(installed_set):
-                    self.apps = []
-                    for item in cached_apps:
-                        name = item["name"].lower()
-                        if not _is_valid_pkg_name(name):
-                            continue
-                        is_inst = name in installed_set
-                        self.apps.append({
-                            "name": name,
-                            "ver": item.get("ver", ""),
-                            "cat": item.get("cat") or "Uncategorized",
-                            "desc": item.get("desc", ""),
-                            "icon_url": item.get("icon_url") or f"{BASE_WEB_URL}/icons/{name}.webp",
-                            "shot_url": item.get("shot_url"),
-                            "installed": is_inst,
-                            "checked": is_inst,
-                        })
-                    self._populate_categories()
-                    self._refresh_list()
-                    self.lbl_status.set_text(
-                        f"Loaded {len(self.apps)} cached apps ({len(installed_set)} installed)."
-                    )
-                    return
-            except Exception:
-                pass
+        if data:
+            web_raw = data.get("web_apps") if "web_apps" in data else data.get("apps", [])
+            cli_raw = data.get("cli_apps", [])
+            self.web_apps = self._deserialize_app_list(web_raw, installed_set, "Uncategorized")
+            self.cli_apps = self._deserialize_app_list(cli_raw, installed_set, "Uncategorized")
+            if not self.cli_category_order:
+                self.cli_category_order = list(CLI_BASIC_CATEGORIES)
+            self._sync_active_catalog_from_cache(rescan_installed=False)
+            self.lbl_status.set_text(
+                f"Loaded {len(self.apps)} cached apps ({len(installed_set)} installed)."
+            )
+        else:
+            self.web_apps = [
+                {
+                    "name": name,
+                    "ver": "",
+                    "cat": "Uncategorized",
+                    "cats": ["Uncategorized"],
+                    "desc": f"Installed AppImage in {self.apps_dir}.",
+                    "icon_url": f"{BASE_WEB_URL}/icons/{name}.webp",
+                    "shot_url": None,
+                    "installed": True,
+                    "checked": True,
+                }
+                for name in sorted(installed_set)
+            ]
+            self.cli_apps = list(self.web_apps)
+            self.cli_category_order = list(CLI_BASIC_CATEGORIES)
+            self._sync_active_catalog_from_cache(rescan_installed=False)
+            self.lbl_status.set_text("No cached catalog yet. Press Refresh (Ctrl+R) to fetch.")
 
-        self.apps = [
-            {
-                "name": name,
-                "ver": "",
-                "cat": "Uncategorized",
-                "desc": f"Installed AppImage in {self.apps_dir}.",
-                "icon_url": f"{BASE_WEB_URL}/icons/{name}.webp",
-                "shot_url": None,
-                "installed": True,
-                "checked": True,
-            }
-            for name in sorted(installed_set)
-        ]
-        self._populate_categories()
-        self._refresh_list()
-        self._on_refresh(None)
+        if self._first_run_missing_engine:
+            self._log("[first-run] Neither appman nor am found; installing appman to ~/Applications in background.")
+            self._install_engine("appman", silent_background=True)
 
     def _ordered_category_names(self):
         ordered = ["All"]
-        for c in self.site_category_order:
+        source_order = (
+            self.cli_category_order if self.catalog_source == "cli_only" else self.web_category_order
+        )
+        for c in source_order:
             norm = _normalize_category_label(c)
             if norm and norm not in ordered:
                 ordered.append(norm)
-        present = {_normalize_category_label(a.get("cat") or "Uncategorized") for a in self.apps}
+        present = set()
+        for a in self.apps:
+            for c in (a.get("cats") or [a.get("cat") or "Uncategorized"]):
+                norm = _normalize_category_label(c)
+                if norm:
+                    present.add(norm)
         for c in sorted(present):
-            if c and c not in ordered:
+            if c not in ordered:
                 ordered.append(c)
         return ordered
 
@@ -1770,7 +2475,7 @@ class AgoutiGtkWindow(Gtk.Window):
         box.set_margin_top(5)
         box.set_margin_bottom(5)
 
-        if self.show_category_emojis:
+        if self.show_category_icons:
             icon_name = resolve_icon_name(_icon_candidates_for_category(cat_name))
             if icon_name:
                 img = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.MENU)
@@ -1957,7 +2662,7 @@ class AgoutiGtkWindow(Gtk.Window):
 
         ver_str = f"  ({app['ver']})" if app.get("ver") else ""
         self.lbl_title.set_text(f"{app['name']}{ver_str}")
-        self.lbl_cat.set_text(format_category_label(app.get("cat") or "Uncategorized", self.show_category_emojis))
+        self.lbl_cat.set_text(format_category_label(app.get("cat") or "Uncategorized", self.show_category_icons))
         self.txt_desc.get_buffer().set_text(app.get("desc") or "")
         self._update_description_media_async(app)
 
@@ -1982,7 +2687,7 @@ class AgoutiGtkWindow(Gtk.Window):
         for w in (
             self.btn_refresh, self.btn_upgrade, self.btn_undo, self.btn_apply,
             self.btn_installed, self.ent_search, self.cat_list, self.tree,
-            self.btn_settings, self.btn_about
+            self.btn_settings, self.btn_about, self.btn_self_update
         ):
             w.set_sensitive(not state)
         self._apply_busy_css()
@@ -2034,13 +2739,39 @@ class AgoutiGtkWindow(Gtk.Window):
             GLib.idle_add(self._log, f"  [{self.cli_cmd} -l error: {exc}]")
         return cli_apps
 
+    def _check_self_update_in_worker(self):
+        try:
+            result = check_remote_script_update(APP_VERSION, GITHUB_SCRIPT_RAW_URL)
+        except Exception as exc:
+            GLib.idle_add(self._log, f"  [update check note: {exc}]")
+            return
+
+        def _apply_badge():
+            if result:
+                remote_ver, raw_bytes = result
+                self._pending_script_version = remote_ver
+                self._pending_script_bytes = raw_bytes
+                self.btn_self_update.set_tooltip_text(
+                    f"Upgrade Agouti Manager to v{remote_ver} (current: v{APP_VERSION})"
+                )
+                self.btn_self_update.show()
+                self._log(f"[update] New version available on GitHub: v{remote_ver}")
+            else:
+                self._pending_script_version = None
+                self._pending_script_bytes = None
+                self.btn_self_update.hide()
+
+        GLib.idle_add(_apply_badge)
+
     def _on_refresh(self, _btn):
         pruned = prune_old_cache_files(CACHE_MAX_AGE_DAYS)
         self.apps_dir = detect_apps_directory(self.cli_cmd)
         source_mode = self.catalog_source
         self._set_busy(True)
         self._start_progress_pulse()
-        self.lbl_status.set_text(f"Scanning installed apps and running {self.cli_cmd} -l...")
+        self.lbl_status.set_text(
+            f"Refreshing {'appman / am -l' if source_mode == 'cli_only' else 'website'} catalog..."
+        )
         if pruned:
             self._log(f"[cache] Pruned {pruned} file(s) older than {CACHE_MAX_AGE_DAYS} days.")
 
@@ -2048,113 +2779,120 @@ class AgoutiGtkWindow(Gtk.Window):
             installed_set = scan_installed_apps(self.apps_dir, self.cli_cmd)
             env = non_interactive_env()
 
-            cli_apps = {}
-            ordered_cats = []
-            slug_to_cat = {}
-            web_apps = {}
-
             def ui_status(msg):
                 GLib.idle_add(self.lbl_status.set_text, msg)
 
             def ui_log(msg):
                 GLib.idle_add(self._log, msg)
 
-            if source_mode == "web_first":
-                try:
-                    ordered_cats, slug_to_cat, web_apps = discover_site_categories_and_apps(
-                        status_cb=ui_status, log_cb=ui_log
-                    )
-                except Exception as exc:
-                    ui_log(f"  [website catalog note: {exc}; falling back to {self.cli_cmd} -l]")
-                    cli_apps = self._query_cli_catalog(env)
-                if not web_apps and not cli_apps:
-                    cli_apps = self._query_cli_catalog(env)
-            else:
-                cli_apps = self._query_cli_catalog(env)
-                try:
-                    ordered_cats, slug_to_cat, web_apps = discover_site_categories_and_apps(
-                        status_cb=ui_status, log_cb=ui_log
-                    )
-                except Exception as exc:
-                    ui_log(f"  [website category scan note: {exc}]")
+            updated_web_apps = None
+            updated_web_cats = None
+            updated_cli_apps = None
+            updated_cli_cats = None
 
-            if source_mode == "web_first" and web_apps:
-                base_map = {k: dict(v) for k, v in web_apps.items()}
-                for k, v in cli_apps.items():
-                    if k not in base_map:
-                        base_map[k] = dict(v)
-                    else:
-                        if v.get("desc") and (
-                            not base_map[k].get("desc")
-                            or base_map[k]["desc"].startswith("AppImage listed under ")
-                        ):
-                            base_map[k]["desc"] = v["desc"]
-                        if v.get("ver"):
-                            base_map[k]["ver"] = v["ver"]
-            else:
-                base_map = {k: dict(v) for k, v in cli_apps.items()}
-                for k, v in web_apps.items():
-                    if k not in base_map:
-                        base_map[k] = dict(v)
-                    else:
-                        mapped_cat = slug_to_cat.get(k) or v.get("cat")
-                        if mapped_cat and mapped_cat != "Uncategorized":
-                            base_map[k]["cat"] = mapped_cat
-                        if v.get("desc") and not base_map[k].get("desc"):
-                            base_map[k]["desc"] = v["desc"]
-
-            existing_by_name = {a["name"]: a for a in self.apps}
-            for name in installed_set:
-                if name not in base_map and _is_valid_pkg_name(name):
-                    base_map[name] = {
+            if source_mode == "cli_only":
+                cli_map = self._query_cli_catalog(env)
+                existing_by_name = {a["name"]: a for a in self.cli_apps}
+                for name in installed_set:
+                    if name not in cli_map and _is_valid_pkg_name(name):
+                        cat = classify_cli_package_category(name, "")
+                        cli_map[name] = {
+                            "name": name,
+                            "ver": "",
+                            "cat": cat,
+                            "cats": [cat],
+                            "desc": f"Installed AppImage in {self.apps_dir}.",
+                            "icon_url": f"{BASE_WEB_URL}/icons/{name}.webp",
+                            "shot_url": None,
+                        }
+                merged_cli = []
+                for name in sorted(cli_map.keys()):
+                    item = cli_map[name]
+                    old = existing_by_name.get(name, {})
+                    is_inst = name in installed_set
+                    desc = item.get("desc") or old.get("desc", "")
+                    cat = classify_cli_package_category(name, desc)
+                    merged_cli.append({
                         "name": name,
-                        "ver": "",
-                        "cat": slug_to_cat.get(name) or "Uncategorized",
-                        "desc": f"Installed AppImage in {self.apps_dir}.",
-                        "icon_url": f"{BASE_WEB_URL}/icons/{name}.webp",
-                        "shot_url": None,
-                    }
+                        "ver": item.get("ver") or old.get("ver", ""),
+                        "cat": cat,
+                        "cats": [cat],
+                        "desc": desc,
+                        "icon_url": item.get("icon_url") or old.get("icon_url") or f"{BASE_WEB_URL}/icons/{name}.webp",
+                        "shot_url": item.get("shot_url") or old.get("shot_url"),
+                        "installed": is_inst,
+                        "checked": is_inst,
+                    })
+                updated_cli_apps = merged_cli
+                updated_cli_cats = list(CLI_BASIC_CATEGORIES)
+            else:
+                try:
+                    ordered_cats, slug_to_cat, web_map = discover_site_categories_and_apps(
+                        status_cb=ui_status, log_cb=ui_log
+                    )
+                    existing_by_name = {a["name"]: a for a in self.web_apps}
+                    for name in installed_set:
+                        if name not in web_map and _is_valid_pkg_name(name):
+                            web_map[name] = {
+                                "name": name,
+                                "ver": "",
+                                "cat": slug_to_cat.get(name) or "Uncategorized",
+                                "cats": [slug_to_cat.get(name) or "Uncategorized"],
+                                "desc": f"Installed AppImage in {self.apps_dir}.",
+                                "icon_url": f"{BASE_WEB_URL}/icons/{name}.webp",
+                                "shot_url": None,
+                            }
+                    merged_web = []
+                    for name in sorted(web_map.keys()):
+                        item = web_map[name]
+                        old = existing_by_name.get(name, {})
+                        is_inst = name in installed_set
+                        raw_cat = slug_to_cat.get(name) or item.get("cat") or old.get("cat") or "Uncategorized"
+                        cat_val = _normalize_category_label(raw_cat)
+                        cats_list = [
+                            _normalize_category_label(c)
+                            for c in (item.get("cats") or old.get("cats") or [cat_val])
+                            if _normalize_category_label(c)
+                        ]
+                        if cat_val and cat_val not in cats_list:
+                            cats_list.insert(0, cat_val)
+                        if not cats_list:
+                            cats_list = [cat_val]
+                        merged_web.append({
+                            "name": name,
+                            "ver": item.get("ver") or old.get("ver", ""),
+                            "cat": cat_val,
+                            "cats": cats_list,
+                            "desc": item.get("desc") or old.get("desc", ""),
+                            "icon_url": item.get("icon_url") or old.get("icon_url") or f"{BASE_WEB_URL}/icons/{name}.webp",
+                            "shot_url": item.get("shot_url") or old.get("shot_url"),
+                            "installed": is_inst,
+                            "checked": is_inst,
+                        })
+                    updated_web_apps = merged_web
+                    updated_web_cats = ordered_cats
+                except Exception as exc:
+                    ui_log(f"  [website catalog note: {exc}]")
 
-            merged = []
-            for name in sorted(base_map.keys()):
-                item = base_map[name]
-                old = existing_by_name.get(name, {})
-                is_inst = name in installed_set
-                raw_cat = (
-                    slug_to_cat.get(name)
-                    or item.get("cat")
-                    or old.get("cat")
-                    or "Uncategorized"
-                )
-                cat_val = _normalize_category_label(raw_cat)
-                cats_list = [_normalize_category_label(c) for c in (item.get("cats") or old.get("cats") or [cat_val]) if _normalize_category_label(c)]
-                if cat_val and cat_val not in cats_list:
-                    cats_list.insert(0, cat_val)
-                if not cats_list:
-                    cats_list = [cat_val]
-
-                merged.append({
-                    "name": name,
-                    "ver": item.get("ver") or old.get("ver", ""),
-                    "cat": cat_val,
-                    "cats": cats_list,
-                    "desc": item.get("desc") or old.get("desc", ""),
-                    "icon_url": item.get("icon_url") or old.get("icon_url") or f"{BASE_WEB_URL}/icons/{name}.webp",
-                    "shot_url": item.get("shot_url") or old.get("shot_url"),
-                    "installed": is_inst,
-                    "checked": is_inst,
-                })
+            self._check_self_update_in_worker()
 
             def finish_ui():
-                if ordered_cats:
-                    self.site_category_order = ordered_cats
-                self.apps = merged
+                if updated_web_apps is not None:
+                    self.web_apps = updated_web_apps
+                    if updated_web_cats:
+                        self.web_category_order = updated_web_cats
+                if updated_cli_apps is not None:
+                    self.cli_apps = updated_cli_apps
+                    if updated_cli_cats:
+                        self.cli_category_order = updated_cli_cats
+
+                self.apps = self.cli_apps if self.catalog_source == "cli_only" else self.web_apps
                 self._save_cache()
                 self._populate_categories()
                 self._refresh_list()
                 self._set_busy(False)
                 self._stop_progress_pulse(1.0)
-                self._log(f"Catalog refresh complete ({len(self.site_category_order)} site categories).")
+                self._log("Catalog refresh complete.")
                 self.lbl_status.set_text(
                     f"Ready. {len(self.apps)} apps ({len(installed_set)} installed)."
                 )
