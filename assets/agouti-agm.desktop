@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Agouti Manager
+GenericName=Agouti Package Manager
+Comment=AppImage Package Manager
+Exec=/usr/bin/env python3 %h/Applications/agm.py
+Icon=agouti-manager
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+StartupWMClass=agouti-manager
