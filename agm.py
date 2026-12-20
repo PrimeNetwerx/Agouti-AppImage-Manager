@@ -45,7 +45,7 @@ GLib.set_prgname("agouti-manager")
 APP_SHORT_NAME = "Agouti Package Manager"
 APP_FULL_NAME = "Agouti AppImage Package Manager"
 APP_AUTHOR = "Adrian Dukhie"
-APP_VERSION = "0.7.1"
+APP_VERSION = "0.7.0"
 APP_WEBSITE = "https://primenetwerx.com/linux"
 PRIMENETWERX_URL = "https://primenetwerx.com"
 ADRIAN_BIO_URL = "https://primenetwerx.com/adrian"
@@ -1702,8 +1702,9 @@ class AgoutiGtkWindow(Gtk.Window):
         self.txt_desc.set_cursor_visible(False)
         desc_sw = Gtk.ScrolledWindow()
         desc_sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        desc_sw.set_min_content_height(72)
         desc_sw.add(self.txt_desc)
-        desc_box.pack_start(desc_sw, True, True, 0)
+        desc_box.pack_start(desc_sw, False, True, 0)
 
         self.shot_event_box = Gtk.EventBox()
         self.shot_event_box.set_above_child(True)
@@ -1711,11 +1712,14 @@ class AgoutiGtkWindow(Gtk.Window):
         self.shot_event_box.set_tooltip_text("Click screenshot to enlarge")
         self.shot_event_box.connect("button-press-event", self._on_shot_clicked)
         self.img_shot = Gtk.Image()
-        self.img_shot.set_halign(Gtk.Align.CENTER)
+        self.img_shot.set_hexpand(True)
+        self.img_shot.set_vexpand(True)
+        self.img_shot.set_halign(Gtk.Align.FILL)
+        self.img_shot.set_valign(Gtk.Align.FILL)
         self.shot_event_box.add(self.img_shot)
         self.shot_event_box.set_no_show_all(True)
         self.shot_event_box.hide()
-        desc_box.pack_end(self.shot_event_box, False, False, 4)
+        desc_box.pack_start(self.shot_event_box, True, True, 0)
 
         self.pkg_desc_paned.pack2(desc_frame, resize=False, shrink=False)
 
@@ -1727,10 +1731,12 @@ class AgoutiGtkWindow(Gtk.Window):
         term_outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         term_outer.set_border_width(6)
         term_sw = Gtk.ScrolledWindow()
-        term_sw.set_size_request(-1, 145)
+        term_sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        term_sw.set_size_request(-1, 195)
         self.txt_term = Gtk.TextView()
         self.txt_term.set_editable(False)
         self.txt_term.set_monospace(True)
+        self.txt_term.set_wrap_mode(Gtk.WrapMode.NONE)
         self.term_buf = self.txt_term.get_buffer()
         term_sw.add(self.txt_term)
         term_outer.pack_start(term_sw, True, True, 0)
@@ -2608,9 +2614,11 @@ class AgoutiGtkWindow(Gtk.Window):
         shot_url = app.get("shot_url")
         cached_shot = self._find_cached_file_by_prefix(SHOTS_CACHE_DIR, app_name)
 
-        alloc_w = self.txt_desc.get_allocation().width
-        shot_max_w = max(220, alloc_w - 12 if alloc_w > 40 else 340)
-        shot_max_h = 180
+        desc_alloc = self.img_shot.get_parent().get_parent().get_allocation()
+        win_h = self.get_allocation().height
+        shot_max_w = max(260, desc_alloc.width - 20 if desc_alloc.width > 40 else 380)
+        avail_h = desc_alloc.height - 150 if desc_alloc.height > 220 else int(win_h * 0.34)
+        shot_max_h = max(180, avail_h)
 
         def worker():
             local_icon = self._download_cached_media(icon_url, ICONS_CACHE_DIR, app_name)
