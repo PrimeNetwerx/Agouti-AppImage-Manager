@@ -2,6 +2,10 @@
 
 **A lightweight, single-file Python/GTK3 GUI for managing AppImages with AM and AppMan.**
 
+![Agouti Package Manager Icon](assets/agm.png)
+
+![Agouti Package Manager Screenshot](assets/screenshot.png)
+
 ---
 
 ## Why "Agouti"?
@@ -14,39 +18,33 @@ Originally built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://git
 
 ## Highlights
 
-* **Single-File & Lightweight:** One self-contained Python/GTK3 script (`agm.py`) with no bloated frameworks, no `zenity`, and no `yad`.
-* **Classic Synaptic-Style Interface:** Browse by category, search quickly, inspect app details, and queue installs or removals cleanly.
-* **Built for AM & AppMan:** Designed to work seamlessly with both [AM](https://github.com/ivan-hc/AM) (system-wide) and [AppMan](https://github.com/ivan-hc/AppMan) (user-level).
-* **Cross-Distro Ready:** Developed for Agouti Linux and tested on standard desktop distributions like CachyOS and Linux Mint.
+- **Single-File & Lightweight:** One self-contained Python/GTK3 script (`agm.py`) with no bloated frameworks, no `zenity`, and no `yad`.
+- **Classic Synaptic-Style Interface:** Three-pane layout with category filtering, search (`Ctrl+F`), checkboxed installs/removals, undo (`Ctrl+Z`), staged apply confirmation (`Ctrl+Y`), and clickable screenshot previews.
+- **Built for AM & AppMan:** Switch between [AppMan](https://github.com/ivan-hc/AppMan) (user-level, typically `~/Applications`) and [AM](https://github.com/ivan-hc/AM) (system-wide), with interactive PTY terminal support for prompts and upgrades (`Ctrl+U`).
+- **Dual Catalog & Self-Update:** Supports website category discovery from [Portable Linux Apps](https://portable-linux-apps.github.io) or CLI `-l` caching, plus GitHub self-update checks.
+- **Cross-Distro Ready:** Developed for Agouti Linux and tested on standard desktop distributions like CachyOS and Linux Mint.
 
 ---
 
 ## Requirements
 
-* **Python 3** (pre-installed on most Linux distributions)
-* **GTK 3 / PyGObject** (`python3-gi` on Debian/Ubuntu/Mint, `python-gobject` on Arch/CachyOS)
+- **Python 3** (pre-installed on most Linux distributions)
+- **GTK 3 / PyGObject** (`python3-gi` on Debian/Ubuntu/Mint, `python-gobject` on Arch/CachyOS)
+- **Optional image decoders:** Pillow (`PIL`), `ffmpeg`, or ImageMagick (`magick`/`convert`) for `.avif`/`.webp` icon and screenshot fallbacks.
 
-> **Note on AM & AppMan:** Neither is a strict prerequisite before launching. Upcoming updates will include a **one-click option inside Agouti Package Manager** to install AM or AppMan directly if you don't already have them set up.
+> **Note on AM & AppMan:** Neither is a strict prerequisite before launching. Settings includes engine selection and an installer flow via `AM-INSTALLER` if you don't already have one set up.
 
 ---
 
-## Quick Start
+### Quick Start
 
-For now, download `agm.py` and run it directly:
+Install `agm.py`, its icon, and its desktop launcher in one command, then launch it:
 
 ```bash
-python3 agm.py
+bash -c 'set -e; R="https://raw.githubusercontent.com/primenetwerx/Agouti-Package-Manager/main"; fetch() { if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"; else wget -qO "$2" "$1"; fi; }; mkdir -p "$HOME/Applications" "$HOME/.local/share/icons/hicolor/128x128/apps" "$HOME/.local/share/applications"; fetch "$R/agm.py" "$HOME/Applications/agm.py"; fetch "$R/assets/agm.png" "$HOME/.local/share/icons/hicolor/128x128/apps/agouti-manager.png"; fetch "$R/assets/agouti-agm.desktop" "$HOME/.local/share/applications/agouti-agm.desktop"; chmod +x "$HOME/Applications/agm.py"; command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" || true; command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$HOME/.local/share/applications" || true; nohup python3 "$HOME/Applications/agm.py" >/dev/null 2>&1 &'
 ```
 
-*(A one-line `curl`/`wget` installer that places `agm.py` into `~/Applications` and creates a `.desktop` menu launcher is on the roadmap.)*
-
----
-
-## Roadmap
-
-* [ ] One-line `curl`/`wget` installer with automatic `.desktop` shortcut creation
-* [ ] Built-in one-click installer for **AM** and **AppMan**
-* [ ] Screenshots and Agouti branding assets
+(Downloads agm.py to ~/Applications, installs the agouti-manager icon to ~/.local/share/icons/hicolor/128x128/apps/, places agouti-agm.desktop in ~/.local/share/applications/, marks agm.py executable, refreshes icon/desktop caches if available, and launches it detached.)
 
 ---
 
@@ -54,8 +52,8 @@ python3 agm.py
 
 Agouti Package Manager is simply a lightweight graphical front end—the real heavy lifting happens underneath. Big thanks to:
 
-* **[Ivan (`ivan-hc`)](https://github.com/ivan-hc)** — creator and maintainer of **[AM](https://github.com/ivan-hc/AM)** and **[AppMan](https://github.com/ivan-hc/AppMan)**.
-* **[Portable Linux Apps](https://portable-linux-apps.github.io)** — the community maintaining the AppImage database, metadata, and ecosystem that makes browsing and installing apps effortless.
+- **[Ivan (`ivan-hc`)](https://github.com/ivan-hc)** — creator and maintainer of **[AM](https://github.com/ivan-hc/AM)** and **[AppMan](https://github.com/ivan-hc/AppMan)**.
+- **[Portable Linux Apps](https://portable-linux-apps.github.io)** — the community maintaining the AppImage database, metadata, and ecosystem that makes browsing and installing apps effortless.
 
 ---
 
