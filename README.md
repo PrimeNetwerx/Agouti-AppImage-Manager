@@ -12,7 +12,7 @@
 
 The agouti—the small, nimble cousin of the capybara—is known for moving fast, traveling light, and caching seeds across the forest floor so new life can grow. **Agouti Package Manager** (`agm.py`) follows that same philosophy: it stays out of your way, organizes your AppImages cleanly, and keeps your system snappy.
 
-Originally built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://github.com/PrimeNetwerx/PrimeNetwerxLinux)), it was created as a simpler, faster alternative to heavier tools like AM-GUI—bringing a familiar, classic **Synaptic-style** workflow to modern AppImage management.
+Originally built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://github.com/PrimeNetwerx/PrimeNetwerx-Linux)), it was created as a simpler, faster alternative to heavier tools like AM-GUI—bringing a familiar, classic **Synaptic-style** workflow to modern AppImage management.
 
 ---
 
