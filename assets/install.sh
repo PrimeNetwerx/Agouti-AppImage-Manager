@@ -10,3 +10,5 @@ curl -fsSL "$R/assets/agouti-agm.desktop" -o "$HOME/.local/share/applications/ag
 
 gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
+
+echo "Setup complete. You can now launch the Agouti Package Manager from your application menu."
