@@ -41,7 +41,7 @@ Originally built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://git
 Install `agm.py`, its icon, and its desktop launcher in one command, then launch it:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/primenetwerx/Agouti-Package-Manager/main/assets/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Package-Manager/main/assets/install.sh | sh
 ```
 
 (Downloads agm.py to ~/Applications, installs the agouti-manager icon to ~/.local/share/icons/hicolor/128x128/apps/, places agouti-agm.desktop in ~/.local/share/applications/, marks agm.py executable, refreshes icon/desktop caches if available, and launches it detached.)
