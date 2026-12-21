@@ -46,7 +46,7 @@ GLib.set_application_name("Agouti Manager")
 APP_SHORT_NAME = "Agouti AppImage Manager"
 APP_FULL_NAME = "Agouti AppImage Manager"
 APP_AUTHOR = "Adrian Dukhie"
-APP_VERSION = "0.7.2"
+APP_VERSION = "0.7.3"
 APP_WEBSITE = "https://primenetwerx.com/linux"
 PRIMENETWERX_URL = "https://primenetwerx.com"
 ADRIAN_BIO_URL = "https://primenetwerx.com/adrian"
