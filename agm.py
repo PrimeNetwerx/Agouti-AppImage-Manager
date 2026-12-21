@@ -43,15 +43,15 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango
 GLib.set_prgname("agouti-manager")
 GLib.set_application_name("Agouti Manager")
 
-APP_SHORT_NAME = "Agouti Package Manager"
-APP_FULL_NAME = "Agouti AppImage Package Manager"
+APP_SHORT_NAME = "Agouti AppImage Manager"
+APP_FULL_NAME = "Agouti AppImage Manager"
 APP_AUTHOR = "Adrian Dukhie"
 APP_VERSION = "0.7.2"
 APP_WEBSITE = "https://primenetwerx.com/linux"
 PRIMENETWERX_URL = "https://primenetwerx.com"
 ADRIAN_BIO_URL = "https://primenetwerx.com/adrian"
 
-GITHUB_SCRIPT_BLOB_URL = "https://github.com/PrimeNetwerx/Agouti-Package-Manager/blob/main/agm.py"
+GITHUB_SCRIPT_BLOB_URL = "https://github.com/PrimeNetwerx/Agouti-AppImage-Manager/blob/main/agm.py"
 GITHUB_SCRIPT_RAW_URL = "https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Package-Manager/main/agm.py"
 
 CONFIG_DIR = os.path.expanduser("~/.config/agouti")
@@ -66,7 +66,7 @@ APPS_INDEX_URL = f"{BASE_WEB_URL}/en/apps.html"
 APP_PAGE_TEMPLATE = f"{BASE_WEB_URL}/en/app/{{name}}.html"
 AM_INSTALLER_URL = "https://raw.githubusercontent.com/ivan-hc/AM/main/AM-INSTALLER"
 
-# Embedded Agouti Package Manager icon (128x128 PNG, base64-encoded)
+# Embedded Agouti AppImage Manager icon (128x128 PNG, base64-encoded)
 ICON_B64 = (
     b"iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAIGNIUk0AAHomAACAhAAA+gAAAIDo"
     b"AAB1MAAA6mAAADqYAAAXcJy6UTwAAAEeZVhJZklJKgAIAAAACwAAAQQAAQAAAIAAAAABAQQAAQAA"
@@ -671,7 +671,7 @@ def check_remote_script_update(current_version=APP_VERSION, raw_url=GITHUB_SCRIP
     req = urllib.request.Request(
         target_url,
         headers={
-            "User-Agent": f"Agouti-Package-Manager/{current_version} (+{APP_WEBSITE})",
+            "User-Agent": f"Agouti-AppImage-Manager/{current_version} (+{APP_WEBSITE})",
             "Cache-Control": "no-cache",
         },
     )
@@ -789,7 +789,7 @@ def prune_old_cache_files(max_age_days=CACHE_MAX_AGE_DAYS):
 def fetch_url_text(url, timeout=10):
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": f"Agouti-Package-Manager/{APP_VERSION} (+{APP_WEBSITE})"},
+        headers={"User-Agent": f"Agouti-AppImage-Manager/{APP_VERSION} (+{APP_WEBSITE})"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
@@ -799,7 +799,7 @@ def fetch_url_text(url, timeout=10):
 def fetch_url_bytes(url, timeout=12):
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": f"Agouti-Package-Manager/{APP_VERSION}"},
+        headers={"User-Agent": f"Agouti-AppImage-Manager/{APP_VERSION}"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read()
@@ -1582,7 +1582,7 @@ class AgoutiGtkWindow(Gtk.Window):
 
         self.btn_upgrade = themed_icon_button(
             UPGRADE_BUTTON_ICON_CANDIDATES,
-            "Upgrade installed packages (Ctrl+U)"
+            "Upgrade installed AppImages (Ctrl+U)"
         )
         self.btn_upgrade.connect("clicked", self._on_upgrade)
         top.pack_start(self.btn_upgrade, False, False, 0)
@@ -1612,13 +1612,13 @@ class AgoutiGtkWindow(Gtk.Window):
         top.pack_start(self.btn_apply, False, False, 0)
 
         self.ent_search = Gtk.SearchEntry()
-        self.ent_search.set_placeholder_text("Search")
+        self.ent_search.set_placeholder_text("Search name or description")
         self.ent_search.set_tooltip_text("Search all packages (Ctrl+F)")
         self.ent_search.set_width_chars(24)
         self.ent_search.connect("search-changed", lambda *_: self._refresh_list())
         top.pack_start(self.ent_search, False, False, 4)
 
-        self.btn_about = themed_icon_button(ABOUT_ICON_CANDIDATES, "About Agouti Package Manager")
+        self.btn_about = themed_icon_button(ABOUT_ICON_CANDIDATES, "About Agouti AppImage Manager")
         self.btn_about.connect("clicked", self._on_show_about)
         top.pack_end(self.btn_about, False, False, 0)
 
@@ -1779,7 +1779,7 @@ class AgoutiGtkWindow(Gtk.Window):
         remote_ver = self._pending_script_version or "latest"
         self._set_busy(True)
         self._start_progress_pulse()
-        self.lbl_status.set_text(f"Updating Agouti Package Manager to v{remote_ver}...")
+        self.lbl_status.set_text(f"Updating Agouti AppImage Manager to v{remote_ver}...")
         self._log(f"[update] Writing v{remote_ver} to {script_path}...")
 
         tmp_path = None
@@ -2973,10 +2973,10 @@ class AgoutiGtkWindow(Gtk.Window):
     def _on_upgrade(self, _btn):
         installed = [a for a in self.apps if a["installed"]]
         if not installed:
-            self.lbl_status.set_text("No installed packages to upgrade.")
+            self.lbl_status.set_text("No installed AppImages to upgrade.")
             return
         steps = [
-            ([self.cli_cmd, "-u"], f"Upgrading installed packages ({self.cli_cmd} -u)...", None)
+            ([self.cli_cmd, "-u"], f"Upgrading installed AppImages ({self.cli_cmd} -u)...", None)
         ]
         self._run_cli_sequence(steps, None)
 
