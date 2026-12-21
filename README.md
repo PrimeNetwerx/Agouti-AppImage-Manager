@@ -41,7 +41,7 @@ Originally built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://git
 Install `agm.py`, its icon, and its desktop launcher in one command, then launch it:
 
 ```bash
-bash -c 'set -e; R="https://raw.githubusercontent.com/primenetwerx/Agouti-Package-Manager/main"; fetch() { if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"; else wget -qO "$2" "$1"; fi; }; mkdir -p "$HOME/Applications" "$HOME/.local/share/icons/hicolor/128x128/apps" "$HOME/.local/share/applications"; fetch "$R/agm.py" "$HOME/Applications/agm.py"; fetch "$R/assets/agm.png" "$HOME/.local/share/icons/hicolor/128x128/apps/agouti-manager.png"; fetch "$R/assets/agouti-agm.desktop" "$HOME/.local/share/applications/agouti-agm.desktop"; chmod +x "$HOME/Applications/agm.py"; command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" || true; command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$HOME/.local/share/applications" || true; nohup python3 "$HOME/Applications/agm.py" >/dev/null 2>&1 &'
+curl -fsSL https://raw.githubusercontent.com/primenetwerx/Agouti-Package-Manager/main/assets/install.sh | sh
 ```
 
 (Downloads agm.py to ~/Applications, installs the agouti-manager icon to ~/.local/share/icons/hicolor/128x128/apps/, places agouti-agm.desktop in ~/.local/share/applications/, marks agm.py executable, refreshes icon/desktop caches if available, and launches it detached.)
