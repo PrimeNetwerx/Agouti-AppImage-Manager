@@ -41,17 +41,18 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango
 
 GLib.set_prgname("agouti-manager")
+GLib.set_application_name("Agouti Manager")
 
 APP_SHORT_NAME = "Agouti Package Manager"
 APP_FULL_NAME = "Agouti AppImage Package Manager"
 APP_AUTHOR = "Adrian Dukhie"
-APP_VERSION = "0.7.1"
+APP_VERSION = "0.7.2"
 APP_WEBSITE = "https://primenetwerx.com/linux"
 PRIMENETWERX_URL = "https://primenetwerx.com"
 ADRIAN_BIO_URL = "https://primenetwerx.com/adrian"
 
-GITHUB_SCRIPT_BLOB_URL = "https://github.com/primenetwerx/Agouti-Package-Manager/blob/main/agm.py"
-GITHUB_SCRIPT_RAW_URL = "https://raw.githubusercontent.com/primenetwerx/Agouti-Package-Manager/main/agm.py"
+GITHUB_SCRIPT_BLOB_URL = "https://github.com/PrimeNetwerx/Agouti-Package-Manager/blob/main/agm.py"
+GITHUB_SCRIPT_RAW_URL = "https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Package-Manager/main/agm.py"
 
 CONFIG_DIR = os.path.expanduser("~/.config/agouti")
 ICONS_CACHE_DIR = os.path.join(CONFIG_DIR, "icons")
@@ -622,6 +623,11 @@ def non_interactive_env():
     env["PAGER"] = "cat"
     env["LESS"] = "-R"
     env["MANPAGER"] = "cat"
+    local_bin = os.path.expanduser("~/.local/bin")
+    path_parts = [p for p in env.get("PATH", "").split(os.pathsep) if p]
+    if local_bin not in path_parts:
+        path_parts.insert(0, local_bin)
+    env["PATH"] = os.pathsep.join(path_parts)
     return env
 
 
@@ -636,10 +642,6 @@ def decode_cli_bytes(raw_bytes):
 
 def resolve_icon_name(candidates):
     theme = Gtk.IconTheme.get_default()
-    for name in candidates:
-        info = theme.lookup_icon(name, 24, Gtk.IconLookupFlags.FORCE_REGULAR)
-        if info is not None:
-            return name
     for name in candidates:
         if theme.has_icon(name):
             return name
@@ -1426,6 +1428,12 @@ class AgoutiGtkWindow(Gtk.Window):
                 Gtk.Window.set_default_icon_name(app_icon)
                 self.set_icon_name(app_icon)
 
+        _local_bin = os.path.expanduser("~/.local/bin")
+        _path_parts = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+        if _local_bin not in _path_parts:
+            _path_parts.insert(0, _local_bin)
+            os.environ["PATH"] = os.pathsep.join(_path_parts)
+
         has_appman = bool(shutil.which("appman"))
         has_am = bool(shutil.which("am"))
         self._first_run_missing_engine = (not has_appman and not has_am)
@@ -1702,9 +1710,8 @@ class AgoutiGtkWindow(Gtk.Window):
         self.txt_desc.set_cursor_visible(False)
         desc_sw = Gtk.ScrolledWindow()
         desc_sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        desc_sw.set_min_content_height(72)
         desc_sw.add(self.txt_desc)
-        desc_box.pack_start(desc_sw, False, True, 0)
+        desc_box.pack_start(desc_sw, True, True, 0)
 
         self.shot_event_box = Gtk.EventBox()
         self.shot_event_box.set_above_child(True)
@@ -1712,14 +1719,11 @@ class AgoutiGtkWindow(Gtk.Window):
         self.shot_event_box.set_tooltip_text("Click screenshot to enlarge")
         self.shot_event_box.connect("button-press-event", self._on_shot_clicked)
         self.img_shot = Gtk.Image()
-        self.img_shot.set_hexpand(True)
-        self.img_shot.set_vexpand(True)
-        self.img_shot.set_halign(Gtk.Align.FILL)
-        self.img_shot.set_valign(Gtk.Align.FILL)
+        self.img_shot.set_halign(Gtk.Align.CENTER)
         self.shot_event_box.add(self.img_shot)
         self.shot_event_box.set_no_show_all(True)
         self.shot_event_box.hide()
-        desc_box.pack_start(self.shot_event_box, True, True, 0)
+        desc_box.pack_end(self.shot_event_box, False, False, 4)
 
         self.pkg_desc_paned.pack2(desc_frame, resize=False, shrink=False)
 
@@ -1731,12 +1735,10 @@ class AgoutiGtkWindow(Gtk.Window):
         term_outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         term_outer.set_border_width(6)
         term_sw = Gtk.ScrolledWindow()
-        term_sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-        term_sw.set_size_request(-1, 195)
+        term_sw.set_size_request(-1, 145)
         self.txt_term = Gtk.TextView()
         self.txt_term.set_editable(False)
         self.txt_term.set_monospace(True)
-        self.txt_term.set_wrap_mode(Gtk.WrapMode.NONE)
         self.term_buf = self.txt_term.get_buffer()
         term_sw.add(self.txt_term)
         term_outer.pack_start(term_sw, True, True, 0)
@@ -1953,6 +1955,11 @@ class AgoutiGtkWindow(Gtk.Window):
         dlg.run()
         dlg.destroy()
 
+    def _prompt_missing_engine_settings(self):
+        if self._first_run_missing_engine:
+            self._on_open_settings(None)
+        return False
+
     def _on_open_settings(self, _btn):
         dlg = Gtk.Dialog(title="Settings", transient_for=self, modal=True, flags=0)
         btn_ok = _make_action_button("OK", "✓", ["emblem-ok", "object-select", "gtk-ok"])
@@ -2051,6 +2058,8 @@ class AgoutiGtkWindow(Gtk.Window):
             self.show_category_icons = chosen_icons
             self.apps_dir = detect_apps_directory(self.cli_cmd)
 
+            if shutil.which("appman") or shutil.which("am"):
+                self._first_run_missing_engine = False
             self._sync_active_catalog_from_cache(rescan_installed=True)
             self._save_cache()
 
@@ -2279,6 +2288,8 @@ class AgoutiGtkWindow(Gtk.Window):
             def done():
                 self.cli_cmd = eng
                 self.apps_dir = detect_apps_directory(self.cli_cmd)
+                if shutil.which("appman") or shutil.which("am"):
+                    self._first_run_missing_engine = False
                 self._rescan_installed_for_current_engine()
                 self._save_cache()
                 self._refresh_list()
@@ -2451,8 +2462,11 @@ class AgoutiGtkWindow(Gtk.Window):
             self.lbl_status.set_text("No cached catalog yet. Press Refresh (Ctrl+R) to fetch.")
 
         if self._first_run_missing_engine:
-            self._log("[first-run] Neither appman nor am found; installing appman to ~/Applications in background.")
-            self._install_engine("appman", silent_background=True)
+            self._log("[first-run] Neither appman nor am found; opening Settings to choose an engine.")
+            self.lbl_status.set_text(
+                "No engine detected. Choose appman or am in Settings to install."
+            )
+            GLib.idle_add(self._prompt_missing_engine_settings)
 
     def _ordered_category_names(self):
         ordered = ["All"]
@@ -2614,11 +2628,9 @@ class AgoutiGtkWindow(Gtk.Window):
         shot_url = app.get("shot_url")
         cached_shot = self._find_cached_file_by_prefix(SHOTS_CACHE_DIR, app_name)
 
-        desc_alloc = self.img_shot.get_parent().get_parent().get_allocation()
-        win_h = self.get_allocation().height
-        shot_max_w = max(260, desc_alloc.width - 20 if desc_alloc.width > 40 else 380)
-        avail_h = desc_alloc.height - 150 if desc_alloc.height > 220 else int(win_h * 0.34)
-        shot_max_h = max(180, avail_h)
+        alloc_w = self.txt_desc.get_allocation().width
+        shot_max_w = max(220, alloc_w - 12 if alloc_w > 40 else 340)
+        shot_max_h = 180
 
         def worker():
             local_icon = self._download_cached_media(icon_url, ICONS_CACHE_DIR, app_name)
