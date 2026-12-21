@@ -59,7 +59,8 @@ Agouti Package Manager is simply a lightweight graphical front end—the real he
 
 ## Credits & License
 
-Created and maintained by **Adrian Dukhie** at **[PrimeNetwerx](https://primenetwerx.com)**.  
-Originally built for **[PrimeNetwerx Linux](https://github.com/PrimeNetwerx/PrimeNetwerxLinux)** *(transitioning to **Agouti Linux**)*.
+Created and maintained by **[Adrian Dukhie](https://primenetwerx.com/adrian)** of **[PrimeNetwerx](https://primenetwerx.com)**.
+
+Originally built for **Agouti Linux** *(Formally **[PrimeNetwerx Linux](https://github.com/PrimeNetwerx/PrimeNetwerx-Linux)**)*.
 
 Licensed under the **[GNU General Public License v3.0](LICENSE)** — free to use, modify, and share, provided attribution is kept and any distributed modifications remain open-source under GPLv3.
