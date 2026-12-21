@@ -1,4 +1,4 @@
-# Agouti Package Manager
+# Agouti AppImage Manager
 
 **A lightweight, single-file Python/GTK3 GUI for managing AppImages with AM and AppMan.**
 
@@ -32,13 +32,13 @@ Originally built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://git
 Copy/paste the following one-line command to download and install `agm.py`, its icon, and desktop launcher:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Package-Manager/main/assets/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main/assets/install.sh | sh
 ```
 *Downloads `agm.py` to `~/Applications`, installs the `agouti-manager` icon to `~/.local/share/icons/hicolor/128x128/apps/`, places `agouti-agm.desktop` in `~/.local/share/applications/`, marks `agm.py` executable, and refreshes icon/desktop caches if available.*
 
 
 ## Acknowledgements
-Agouti Package Manager is a snappy, lightweight graphical front end - the real heavy lifting happens underneath. Big thanks to:
+Agouti AppImage Manager is a snappy, lightweight graphical front end - the real heavy lifting happens underneath. Big thanks to:
 
 - Ivan ([ivan-hc](https://github.com/ivan-hc)) - creator and maintainer of [AM](https://github.com/ivan-hc/AM) and [AppMan](https://github.com/ivan-hc/AppMan).
 - [Portable Linux Apps](https://portable-linux-apps.github.io) - the community maintaining the AppImage database, metadata, and ecosystem that makes browsing and installing apps effortless.
