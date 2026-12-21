@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Agouti Manager
-GenericName=Agouti Package Manager
-Comment=AppImage Package Manager
+Name=Agouti AppImage Manager
+GenericName=Agouti AppImage Manager
+Comment=AppImage AppImage Manager
 Exec=/bin/sh -c 'exec python3 "$HOME/Applications/agm.py"'
 Icon=agouti-manager
 Terminal=false
