@@ -10,7 +10,7 @@
 ## Why "Agouti"?
 The agouti - the small, nimble cousin of the capybara - is known for moving fast, traveling light, and caching seeds across the forest floor so new life can grow. **Agouti Package Manager** (`agm.py`) follows that same philosophy: it stays out of your way, organizes your AppImages cleanly, and keeps your system snappy.
 
-Built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://github.com/PrimeNetwerx/PrimeNetwerx-Linux), it was created as a simpler, faster alternative to heavier tools like AM-GUI, bringing a familiar, classic **Synaptic-style** workflow to modern AppImage management that works on almost any Linux desktop.
+Originally built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://github.com/PrimeNetwerx/PrimeNetwerx-Linux), it was created as a simpler, faster alternative to heavier tools like AM-GUI, bringing a familiar, classic **Synaptic-style** workflow to modern AppImage management that works on almost any Linux desktop.
 
 
 ## Highlights
@@ -40,7 +40,7 @@ curl -fsSL https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Package-Manager
 ## Acknowledgements
 Agouti Package Manager is a snappy, lightweight graphical front end - the real heavy lifting happens underneath. Big thanks to:
 
-- [Ivan-HC](https://github.com/ivan-hc) - creator and maintainer of [AM](https://github.com/ivan-hc/AM) and [AppMan](https://github.com/ivan-hc/AppMan).
+- Ivan ([ivan-hc](https://github.com/ivan-hc)) - creator and maintainer of [AM](https://github.com/ivan-hc/AM) and [AppMan](https://github.com/ivan-hc/AppMan).
 - [Portable Linux Apps](https://portable-linux-apps.github.io) - the community maintaining the AppImage database, metadata, and ecosystem that makes browsing and installing apps effortless.
 
 
