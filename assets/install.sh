@@ -1,14 +1,12 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 R="https://raw.githubusercontent.com/primenetwerx/Agouti-Package-Manager/main"
-fetch() { command -v curl >/dev/null 2>&1 && curl -fsSL "$1" -o "$2" || wget -qO "$2" "$1"; }
-
 mkdir -p "$HOME/Applications" "$HOME/.local/share/icons/hicolor/128x128/apps" "$HOME/.local/share/applications"
-fetch "$R/assets/agm.png" "$HOME/.local/share/icons/hicolor/128x128/apps/agouti-manager.png"
-fetch "$R/agm.py" "$HOME/Applications/agm.py" && chmod +x "$HOME/Applications/agm.py"
-fetch "$R/assets/agouti-agm.desktop" "$HOME/.local/share/applications/agouti-agm.desktop"
 
-command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" || true
-command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$HOME/.local/share/applications" || true
-nohup python3 "$HOME/Applications/agm.py" >/dev/null 2>&1 &
+curl -fsSL "$R/assets/agm.png" -o "$HOME/.local/share/icons/hicolor/128x128/apps/agouti-manager.png"
+curl -fsSL "$R/agm.py" -o "$HOME/Applications/agm.py" && chmod +x "$HOME/Applications/agm.py"
+curl -fsSL "$R/assets/agouti-agm.desktop" -o "$HOME/.local/share/applications/agouti-agm.desktop"
+
+gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
