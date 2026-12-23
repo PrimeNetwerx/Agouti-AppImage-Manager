@@ -2,7 +2,7 @@
 Type=Application
 Name=Agouti Manager
 GenericName=Agouti AppImage Manager
-Comment=Manage AppImage Software Packages
+Comment=Manage your AppImage software packages
 Terminal=false
 Categories=Utility;
 Keywords=appimage;appman;am;packages;agouti;software;install
