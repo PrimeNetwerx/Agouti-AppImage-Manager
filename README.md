@@ -2,23 +2,30 @@
 
 **A lightweight, single-file Python/GTK3 GUI for managing AppImages with AM and AppMan.**
 
-![Agouti Package Manager Icon](assets/agm.png)
+![Agouti AppImage Manager Icon](assets/agm.png)
 
-![Agouti Package Manager Screenshot](assets/screenshot.png)
+![Agouti AppImage Manager Screenshot](assets/screenshot.png)
 
 
 ## Why "Agouti"?
-The agouti - the small, nimble cousin of the capybara - is known for moving fast, traveling light, and caching seeds across the forest floor so new life can grow. **Agouti Package Manager** (`agm.py`) follows that same philosophy: it stays out of your way, organizes your AppImages cleanly, and keeps your system snappy.
+The agouti - the small, nimble cousin of the capybara - is known for moving fast, traveling light, and caching seeds across the forest floor so new life can grow. **Agouti AppImage Manager** (`agm.py`) follows that same philosophy: it stays out of your way, organizes your AppImages cleanly, and keeps your system snappy.
 
-Originally built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://github.com/PrimeNetwerx/PrimeNetwerx-Linux), it was created as a simpler, faster alternative to heavier tools like AM-GUI, bringing a familiar, classic **Synaptic-style** workflow to modern AppImage management that works on almost any Linux desktop.
+Originally built for **Agouti Linux** (formerly [PrimeNetwerx Linux](https://github.com/PrimeNetwerx/PrimeNetwerx-Linux)), it was created as a simpler, faster alternative to heavier tools like AM-GUI, bringing a familiar, classic **Synaptic-style** workflow to modern AppImage management that works on almost any Linux desktop.
 
+## Who Is This For?
+
+- **New Linux & AppImage users:** Skip hunting down project pages, manually marking files executable, and setting up extra tools like AppImageLauncher. Get automatic desktop/menu integration from one simple window.
+- **Users who miss Synaptic:** Prefer a fast, classic three-pane GUI for checking off, staging, and undoing changes instead of memorizing CLI flags or running heavier front ends.
+- **Lightweight & older-hardware setups:** Built for *Agouti Linux* and minimal desktops where avoiding Snap, Flatpak, `zenity`, `yad`, and bloated frameworks matters.
+- **IT techs, lab admins & distro-hoppers:** Ideal for portable USB/RAM environments and standard desktops alike (tested on Debian, Arch, and Slackware derivatives) with clean `~/Applications` user-space installs via AppMan or system-wide management via AM.
+- **Minimalist sysadmins:** Handy if you want a single-file Python/GTK3 tool you can inspect, drop onto a machine in seconds with one command, and run alongside Portable Linux Apps.
 
 ## Highlights
 - **Single-File & Lightweight:** One self-contained Python/GTK3 script (`agm.py`) with no bloated frameworks, no `zenity`, and no `yad`.
 - **Classic Synaptic-Style Interface:** Three-pane layout with category filtering, search (`Ctrl+F`), checkboxed installs/removals, undo (`Ctrl+Z`), staged apply confirmation (`Ctrl+Y`), and clickable screenshot previews.
 - **Built for AM & AppMan:** Switch between [AppMan](https://github.com/ivan-hc/AppMan) (user-level, typically `~/Applications`) and [AM](https://github.com/ivan-hc/AM) (system-wide), with interactive PTY terminal support for prompts and upgrades (`Ctrl+U`).
 - **Dual Catalog & Self-Update:** Supports website category discovery from [Portable Linux Apps](https://portable-linux-apps.github.io) or CLI `-l` caching, plus GitHub self-update checks.
-- **Cross-Distro Ready:** Developed for Agouti Linux and tested on standard desktop distributions like CachyOS and Linux Mint.
+- **Cross-Distro Ready:** Developed for Agouti Linux and tested on standard desktop distributions like Debian, Arch, and Slackware derivatives.
 
 
 ## Requirements
