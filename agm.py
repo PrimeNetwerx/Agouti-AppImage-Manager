@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Agouti Package Manager (agm.py)
+# Agouti AppImage Manager (agm.py)
 # Copyright (C) 2026 Adrian Dukhie / PrimeNetwerx (https://primenetwerx.com)
 #
 # This program is free software: you can redistribute it and/or modify
@@ -52,7 +52,7 @@ PRIMENETWERX_URL = "https://primenetwerx.com"
 ADRIAN_BIO_URL = "https://primenetwerx.com/adrian"
 
 GITHUB_SCRIPT_BLOB_URL = "https://github.com/PrimeNetwerx/Agouti-AppImage-Manager/blob/main/agm.py"
-GITHUB_SCRIPT_RAW_URL = "https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Package-Manager/main/agm.py"
+GITHUB_SCRIPT_RAW_URL = "https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main/agm.py"
 
 CONFIG_DIR = os.path.expanduser("~/.config/agouti")
 ICONS_CACHE_DIR = os.path.join(CONFIG_DIR, "icons")
@@ -1916,7 +1916,7 @@ class AgoutiGtkWindow(Gtk.Window):
         desc_lbl.set_max_width_chars(58)
         desc_lbl.set_markup(
             "Named after the agouti—the small, nimble cousin of the capybara known for moving "
-            "fast, traveling light, and caching seeds across the forest floor—Agouti Package "
+            "fast, traveling light, and caching seeds across the forest floor—Agouti AppImage "
             "Manager keeps your AppImages organized without getting in your way.\n\n"
             f'Originally built for <a href="{html.escape(APP_WEBSITE)}">Agouti Linux</a> as a '
             "simpler, snappier, single-file alternative to heavier AM GUIs."
