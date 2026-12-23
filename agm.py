@@ -47,7 +47,7 @@ APP_SHORT_NAME = "Agouti AppImage Manager"
 APP_FULL_NAME = "Agouti AppImage Manager"
 APP_AUTHOR = "Adrian Dukhie"
 APP_VERSION = "0.7.3"
-APP_WEBSITE = "https://primenetwerx.com/linux"
+APP_WEBSITE = "https://github.com/PrimeNetwerx/Agouti-AppImage-Manager"
 PRIMENETWERX_URL = "https://primenetwerx.com"
 ADRIAN_BIO_URL = "https://primenetwerx.com/adrian"
 
