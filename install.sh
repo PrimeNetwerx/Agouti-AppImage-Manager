@@ -7,7 +7,7 @@ mkdir -p "$HOME/.local/bin" "$HOME/.local/share/icons/hicolor/128x128/apps" "$HO
 
 curl -fsSL "$R/assets/agouti-manager.png" -o "$HOME/.local/share/icons/hicolor/128x128/apps/agouti-manager.png"
 curl -fsSL "$R/agouti-manager.py" -o "$HOME/.local/bin/agouti-manager.py" && chmod +x "$HOME/.local/bin/agouti-manager.py"
-curl -fsSL "$R/assets/agouti-mamager.desktop" -o "$HOME/.local/share/applications/agouti-manager.desktop"
+curl -fsSL "$R/assets/agouti-manager.desktop" -o "$HOME/.local/share/applications/agouti-manager.desktop"
 
 gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
