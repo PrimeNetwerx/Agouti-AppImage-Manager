@@ -1,4 +1,5 @@
 #!/bin/sh
+#curl -fsSL https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main/install.sh | sh
 set -eu
 
 R="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main"
