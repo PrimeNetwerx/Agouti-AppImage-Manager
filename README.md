@@ -2,7 +2,7 @@
 
 **A lightweight, single-file Python/GTK3 GUI for managing AppImages with AM and AppMan.**
 
-![Agouti AppImage Manager Icon](assets/agm.png)
+![Agouti AppImage Manager Icon](assets/agouti-manager.png)
 
 ![Agouti AppImage Manager Screenshot](assets/screenshot.png)
 
