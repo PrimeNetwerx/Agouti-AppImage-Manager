@@ -8,5 +8,5 @@ Categories=Utility;
 Keywords=appimage;appman;am;packages;agouti;software;install
 StartupNotify=true
 StartupWMClass=agouti-manager
-Exec=/bin/sh -c 'exec python3 "$HOME/Applications/agm.py"'
+Exec=/bin/sh -c 'exec python3 "$HOME/.local/bin/agouti-manager.py"'
 Icon=agouti-manager
