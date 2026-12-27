@@ -12,5 +12,6 @@ curl -fsSL "$R/assets/agouti-manager.desktop" -o "$HOME/.local/share/application
 gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
 
+echo
 echo "Installation complete. You can now launch the Agouti AppImage Manager from your application menu."
 echo
